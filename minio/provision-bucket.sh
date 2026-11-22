@@ -6,6 +6,141 @@ file_provision_error() {
   exit 1
 }
 
+policy_json_whitespace() {
+  while [ -n "$policy_json_remaining" ]; do
+    policy_json_character=${policy_json_remaining%"${policy_json_remaining#?}"}
+    case "$policy_json_character" in
+      ' '|"$policy_json_tab"|"$policy_json_cr"|"$policy_json_lf") policy_json_remaining=${policy_json_remaining#?} ;;
+      *) break ;;
+    esac
+  done
+}
+
+policy_json_literal() {
+  policy_json_whitespace
+  case "$policy_json_remaining" in
+    "$1"*) policy_json_remaining=${policy_json_remaining#"$1"} ;;
+    *) return 1 ;;
+  esac
+}
+
+policy_json_string() {
+  policy_json_whitespace
+  case "$policy_json_remaining" in
+    \"*) policy_json_remaining=${policy_json_remaining#?} ;;
+    *) return 1 ;;
+  esac
+  while [ -n "$policy_json_remaining" ]; do
+    policy_json_character=${policy_json_remaining%"${policy_json_remaining#?}"}
+    policy_json_remaining=${policy_json_remaining#?}
+    case "$policy_json_character" in
+      '"') return 0 ;;
+      '\')
+        [ -n "$policy_json_remaining" ] || return 1
+        policy_json_escape=${policy_json_remaining%"${policy_json_remaining#?}"}
+        policy_json_remaining=${policy_json_remaining#?}
+        case "$policy_json_escape" in
+          '"'|'\'|'/'|b|f|n|r|t) ;;
+          u)
+            policy_json_hex=${policy_json_remaining%"${policy_json_remaining#????}"}
+            [ "${#policy_json_hex}" -eq 4 ] || return 1
+            case "$policy_json_hex" in *[!0-9A-Fa-f]*) return 1 ;; esac
+            policy_json_remaining=${policy_json_remaining#????}
+            ;;
+          *) return 1 ;;
+        esac
+        ;;
+      *)
+        case "$policy_json_character" in
+          [\ -~]) ;;
+          *) return 1 ;;
+        esac
+        ;;
+    esac
+  done
+  return 1
+}
+
+policy_response_is_absent() {
+  policy_json_stdout=$1
+  policy_json_stderr=$2
+  policy_json_size=$(wc -c < "$policy_json_stdout" 2>/dev/null) || return 1
+  [ "$policy_json_size" -gt 0 ] && [ "$policy_json_size" -le 4096 ] || return 1
+  policy_json_size=$(wc -c < "$policy_json_stderr" 2>/dev/null) || return 1
+  [ "$policy_json_size" -le 4096 ] || return 1
+  # Check raw bytes before command substitution can discard NUL or final LF.
+  (set -C; LC_ALL=C tr -d '\011\012\015\040-\176' < "$policy_json_stdout" > "$policy_json_stdout.rejected" 2>/dev/null) || return 1
+  [ ! -s "$policy_json_stdout.rejected" ] || return 1
+  (set -C; LC_ALL=C tr -d '\011\012\015\040' < "$policy_json_stderr" > "$policy_json_stderr.rejected" 2>/dev/null) || return 1
+  [ ! -s "$policy_json_stderr.rejected" ] || return 1
+  policy_json_remaining=$(cat "$policy_json_stdout" 2>/dev/null) || return 1
+  policy_json_tab=$(printf '\t')
+  policy_json_cr=$(printf '\r')
+  policy_json_lf='
+'
+  # Pinned mc/madmin fatal schema: every key, boundary and static value is
+  # checked. Only the three diagnostic metadata values are JSON string lexemes.
+  for policy_json_token in '{' '"status"' ':' '"error"' ',' '"error"' ':' '{' \
+    '"message"' ':' '"Unable to make user/group policy association"' ',' \
+    '"cause"' ':' '{' '"message"' ':' \
+    '"The canned policy does not exist. (Specified canned policy does not exist)"' ',' \
+    '"error"' ':' '{' '"Code"' ':' '"XMinioAdminNoSuchPolicy"' ',' \
+    '"Message"' ':' '"The canned policy does not exist. (Specified canned policy does not exist)"' ',' \
+    '"BucketName"' ':' '""' ',' '"Key"' ':' '""' ',' '"RequestID"' ':'; do
+    policy_json_literal "$policy_json_token" || return 1
+  done
+  policy_json_string || return 1
+  for policy_json_token in ',' '"HostID"' ':'; do policy_json_literal "$policy_json_token" || return 1; done
+  policy_json_string || return 1
+  for policy_json_token in ',' '"Region"' ':'; do policy_json_literal "$policy_json_token" || return 1; done
+  policy_json_string || return 1
+  for policy_json_token in '}' '}' ',' '"type"' ':' '"fatal"' '}' '}'; do
+    policy_json_literal "$policy_json_token" || return 1
+  done
+  policy_json_whitespace
+  [ -z "$policy_json_remaining" ]
+}
+
+attach_policy_with_visibility_retry() (
+  set +x
+  umask 077
+  LC_ALL=C
+  export LC_ALL
+  policy_attach_name=$1
+  policy_attach_user=$2
+  # A legacy password is no longer needed after user-add; never pass it to the
+  # new attach children. The caller's compatibility branch remains unchanged.
+  unset AELEV_INFRASTRUCTURE_MINIO_PROVISION_SECRET_KEY
+  unset policy_json_remaining policy_json_character policy_json_escape policy_json_hex
+  policy_attach_directory=$MC_CONFIG_DIR/policy-attach-retry
+  if [ -L "$MC_CONFIG_DIR" ] || [ ! -d "$MC_CONFIG_DIR" ] || [ -e "$policy_attach_directory" ] || [ -L "$policy_attach_directory" ]; then
+    file_provision_error MINIO_PROVISION_POLICY_DIAGNOSTIC_INVALID
+  fi
+  mkdir "$policy_attach_directory" 2>/dev/null || file_provision_error MINIO_PROVISION_POLICY_DIAGNOSTIC_INVALID
+  chmod 0700 "$policy_attach_directory" 2>/dev/null || file_provision_error MINIO_PROVISION_POLICY_DIAGNOSTIC_INVALID
+  policy_attach_attempt=1
+  policy_attach_delay=1
+  while [ "$policy_attach_attempt" -le 5 ]; do
+    policy_attach_stdout=$policy_attach_directory/attempt-$policy_attach_attempt.stdout
+    policy_attach_stderr=$policy_attach_directory/attempt-$policy_attach_attempt.stderr
+    if (set -C; timeout --kill-after=1s 5s mc --json --no-color admin policy attach infrastructure \
+      "$policy_attach_name" --user "$policy_attach_user" > "$policy_attach_stdout" 2> "$policy_attach_stderr"); then
+      return 0
+    else
+      policy_attach_status=$?
+    fi
+    if [ "$policy_attach_status" -ne 1 ] || ! policy_response_is_absent "$policy_attach_stdout" "$policy_attach_stderr"; then
+      file_provision_error MINIO_PROVISION_POLICY_ATTACH_FAILED
+    fi
+    if [ "$policy_attach_attempt" -eq 5 ]; then
+      file_provision_error MINIO_PROVISION_POLICY_VISIBILITY_EXHAUSTED
+    fi
+    sleep "$policy_attach_delay" || file_provision_error MINIO_PROVISION_POLICY_ATTACH_FAILED
+    policy_attach_attempt=$((policy_attach_attempt + 1))
+    policy_attach_delay=$((policy_attach_delay * 2))
+  done
+)
+
 read_file_credential() {
   credential_path=$1
   case "$credential_path" in
@@ -111,7 +246,7 @@ provision_bucket_from_files() {
 EOF
   file_mc admin policy create infrastructure "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" "$file_policy"
   # Access key is the public username; passwords are never command arguments.
-  file_mc admin policy attach infrastructure "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" --user "$file_access_key"
+  attach_policy_with_visibility_retry "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" "$file_access_key"
   unset file_access_key
 }
 
@@ -173,6 +308,5 @@ EOF
 
 mc admin policy create infrastructure \
   "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" /tmp/policy.json >/dev/null
-mc admin policy attach infrastructure \
-  "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" \
-  --user "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_ACCESS_KEY" >/dev/null
+attach_policy_with_visibility_retry "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_POLICY" \
+  "$AELEV_INFRASTRUCTURE_MINIO_PROVISION_ACCESS_KEY"

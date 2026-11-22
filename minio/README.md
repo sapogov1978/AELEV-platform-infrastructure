@@ -4,6 +4,8 @@ S3-совместимое объектное хранилище инфрастр
 
 Одноразовая `bucket-provisioner` поддерживает opt-in [файловые credentials](USER_MANUAL.md#файловые-credentials-bucket-provisioner): два собственных read-only файла вместо inline password environment, non-TTY stdin для `mc` и закрытый отказ при partial/ambiguous inputs. Профиль не выбирается обычным запуском MinIO; bucket, policy и новые credentials принадлежат владельцу точной операции.
 
+После успешного создания policy обе credential-ветви ограниченно повторяют только её attach при точном машинном ответе `XMinioAdminNoSuchPolicy`: это закрывает краткую невидимость нового policy в IAM cache другого узла. Остальные шаги не повторяются; timeout, auth, другой код или некорректный ответ завершают задачу отказом. Пределы и проверка JSON описаны в [SPEC](SPEC.md#видимость-созданной-iam-policy).
+
 Для полного подготовленного workflow доступен image-only `compose.owner-image.yml`; точный образ связывается с владельческой build receipt по [SPEC](SPEC.md). Обычный профиль и его тег сохраняются.
 
 Независимо размещённые экземпляры дополнительно выбирают `compose.routed.yml`: собственный native-порт передаётся через `server --address :PORT` и совпадает с published-портом, свой FQDN разрешается локально, остальные peers доступны через адреса назначенных узлов. Listener не задаётся различающимися `MINIO_ADDRESS`: закреплённый MinIO сверяет bootstrap environment peers. Публичные входы проверяет `prepare-routed.py`; подготовка и границы native-приёмки описаны в [руководстве](USER_MANUAL.md#независимое-размещение-с-явными-маршрутами).

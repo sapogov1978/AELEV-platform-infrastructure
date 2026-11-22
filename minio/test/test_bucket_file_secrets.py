@@ -54,6 +54,16 @@ class FileCredentialTests(unittest.TestCase):
             " print('RAW_FIXTURE_PASSWORD_NEVER_PUBLIC'); print('RAW_FIXTURE_PASSWORD_NEVER_PUBLIC', file=sys.stderr); sys.exit(17)\n"
         )
         stub.chmod(0o700)
+        # The real pinned image supplies GNU timeout; this old credential
+        # fixture only delegates its closed positive command on macOS.
+        timeout = self.bin / "timeout"
+        timeout.write_text(
+            "#!" + sys.executable + "\n"
+            "import os, sys\n"
+            "assert sys.argv[1:3] == ['--kill-after=1s', '5s']\n"
+            "os.execvp(sys.argv[3], sys.argv[3:])\n"
+        )
+        timeout.chmod(0o700)
 
     def file(self, name: str, body: bytes) -> Path:
         path = self.directory / name
@@ -62,9 +72,17 @@ class FileCredentialTests(unittest.TestCase):
         return path
 
     def run_script(
-        self, *, files: bool = True, changes: Mapping[str, str | None] | None = None
+        self,
+        *,
+        files: bool = True,
+        changes: Mapping[str, str | None] | None = None,
+        script_text: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        text = (ROOT / "provision-bucket.sh").read_text()
+        text = (
+            script_text
+            if script_text is not None
+            else (ROOT / "provision-bucket.sh").read_text()
+        )
         # Only public hardcoded filesystem locations are projected into the fixture.
         for original, target in (
             ("/run/secrets/minio-root-user", self.root_user),
@@ -142,6 +160,8 @@ class FileCredentialTests(unittest.TestCase):
         self.assertEqual(
             rows[-1]["argv"],
             [
+                "--json",
+                "--no-color",
                 "admin",
                 "policy",
                 "attach",
@@ -234,7 +254,7 @@ class FileCredentialTests(unittest.TestCase):
                 self.assertNotIn("PASSWORD_NEVER_PUBLIC", result.stdout + result.stderr)
                 self.assertFalse(
                     any(
-                        r["argv"][:3] == ["admin", "policy", "attach"]
+                        r["argv"][2:5] == ["admin", "policy", "attach"]
                         for r in self.calls()
                     )
                 )
@@ -256,7 +276,7 @@ class FileCredentialTests(unittest.TestCase):
         rows = self.calls()
         self.assertEqual(rows[0]["argv"][-2:], ["fixture-root", ROOT_SECRET])
         self.assertEqual(rows[3]["argv"][-2:], [ACCESS, SECRET])
-        self.assertEqual(rows[-1]["argv"][:3], ["admin", "policy", "attach"])
+        self.assertEqual(rows[-1]["argv"][2:5], ["admin", "policy", "attach"])
 
 
 class ComposeFileSecretTests(unittest.TestCase):
