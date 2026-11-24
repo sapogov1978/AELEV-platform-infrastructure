@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-24 — Владельческая mTLS без SPIRE
+
+- Translator экспортирует штатные точные Kafka ACL отдельно для topic-admin и runtime: шесть собственных topics v1/v2, две объявленные consumer groups и idempotent producer. Для действующего operator `/v1/translate` дополнительно разрешена запись ровно двух request topics v2; запись v1, wildcard и runtime-admin права не добавлены. Экспорт чистый, без соединения с Kafka; пять узких проверок прошли.
+
+- На прежнем Python/Alpine добавлен отдельный generic certificate-delivery build target и первоначальный owner-volume preparer, использующие существующий binding/report/точные labels. Получатель проверяет реальный ключ/issuer/TLS purpose, полный публичный report и compute URI policy, если она объявлена; Kafka/SQL сохраняют собственный DN без HTTP policy. Приватный ключ и явно заданное peer-доверие сохраняются. 14 узких проверок подтверждают реальный local TLS и отказ scope-конфликтов; фактическая image/volume delivery проверяется Root отдельно. Translator получил две необязательные owner TLS-volume recipes без nested binds и opaque env/entrypoint overrides.
+
+- Для чистого защищённого запуска возвращён существующий Kafka mTLS/StandardAuthorizer профиль из9ae915f с прежним образом и нативной пробой. Root использует один broker через закрытый owner selector local|network; ACL задают владельцы через штатный Kafka CLI/AdminClient, общего каталога ресурсов или нового executor нет. Новый локальный Source является кандидатом2.0.0-dev.20261124, а не изменённым опубликованным1.1.7; offline archive/lock сохраняет фактический commit.
+
+- По явному решению владельца добавлен ADR-0019. Удалены активный SPIRE component, native bootstrap/export/renewal, root inclusion, каталожные роли и CI. Полный runtime использует обычные владельческие роли без отдельного identity coordinator. Translator mTLS принимает pem-files-v1 и существующий owner lifecycle report; URI/CA/hostname/EKU/time/key checks и opaque provider boundary сохраняются. Старые подписанные выпуски и исторические отчёты не переобъявляются. Новые image/clean-room/E2E gates выполняются отдельно.
+
+## 2026-11-23
+
+- В существующих root/owner `TASKS.md` явно открыт TODO-MVP распределённой приватной operator-пробы Blackbox Exporter и Prometheus: текущий локальный E2E по решению пользователя использует две отдельные владельческие сети, а настраиваемый межузловой TCP-маршрут без общей сети ещё не поддерживается. Это ограничение конфигурации отделено от отложенной физической приёмки; критерии сохраняют mTLS/SNI, браузерные endpoints и отдельные Source ABI/recovery gates. Только документация; замороженные исходники, образы и runtime не изменены.
+
 ## 2026-11-16
 
 - Root `77c7006` подтвердил ONLINE всех пяти SPIRE компонентов и отсутствие TLS delivery errors; поздний UI failure теперь у центральной Delivery. Failure context читает её существующий mTLS `/status` собственной query identity и сохраняет тот же bounded формат counters/codes. Настоящий DeliveryServer дополнительно проверяет health diagnostic при имеющейся записи и неработающем worker; readiness остаётся отрицательной. Прогноз — 5–10 минут и один отдельный root diagnostic.

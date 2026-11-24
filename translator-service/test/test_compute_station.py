@@ -177,7 +177,6 @@ def test_unix_and_windows_entries_expose_same_lifecycle() -> None:
 
 
 def network_configuration(role: str) -> dict[str, Any]:
-    volume = role + "-svid"
     targets = ["/run/secrets/compute-provider/identity.json"] + (
         [
             "/run/secrets/provider/credential.env",
@@ -194,8 +193,9 @@ def network_configuration(role: str) -> dict[str, Any]:
         "restart": "on-failure:3",
         "volumes": [
             {
-                "type": "volume",
-                "source": volume,
+                "type": "bind",
+                "source": "/operator/own-tls",
+                "bind": {"create_host_path": False},
                 "target": "/run/secrets/compute-provider",
                 "read_only": True,
             },
@@ -224,6 +224,9 @@ def network_configuration(role: str) -> dict[str, Any]:
         service["environment"] = {
             "AELEV_TRANSLATOR_PROVIDER_TRANSPORT": "mtls",
             "AELEV_TRANSLATOR_PROVIDER_TLS_ROOT": "/run/secrets/compute-provider",
+            "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG": (
+                "/run/secrets/compute-provider/owner-settings.json"
+            ),
             "AELEV_TRANSLATOR_PROVIDER_URL": "https://provider.example:38487",
         }
     return {
@@ -232,8 +235,33 @@ def network_configuration(role: str) -> dict[str, Any]:
             if role == "provider"
             else "translator-worker": service
         },
-        "volumes": {volume: {"external": True, "name": "this-node-" + volume}},
     }
+
+
+@pytest.mark.parametrize("role", ["provider", "worker"])
+def test_owner_volume_keeps_trusted_configuration_inside_one_readonly_mount(
+    role: str,
+) -> None:
+    module = station()
+    value = network_configuration(role)
+    service = next(iter(value["services"].values()))
+    service["volumes"] = [
+        m
+        for m in service["volumes"]
+        if m["target"]
+        not in {
+            "/run/secrets/compute-provider/identity.json",
+            "/run/secrets/compute-provider/transport.json",
+        }
+    ]
+    mount = service["volumes"][0]
+    mount.update(type="volume", source="owner-tls")
+    mount.pop("bind")
+    value["volumes"] = {"owner-tls": {"name": "owner-instance-tls", "external": True}}
+    assert module._network_configuration(value, role) == value
+    value["volumes"]["owner-tls"]["external"] = False
+    with pytest.raises(RuntimeError, match="CONFIGURATION_INVALID"):
+        module._network_configuration(value, role)
 
 
 @pytest.mark.parametrize("role", ["provider", "worker"])
@@ -273,7 +301,7 @@ def test_network_placement_is_independent_and_preserves_security_boundary(
         elif mutation == "write":
             service["volumes"][0]["read_only"] = False
         else:
-            changed["volumes"][role + "-svid"]["external"] = False
+            service["volumes"][0]["type"] = "volume"
         with pytest.raises(RuntimeError, match="CONFIGURATION_INVALID"):
             module._network_configuration(changed, role)
 

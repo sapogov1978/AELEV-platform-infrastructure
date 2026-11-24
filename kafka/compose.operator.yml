@@ -1,0 +1,29 @@
+# One native administrative operation, never a broker or a domain catalogue.
+name: ${AELEV_INFRASTRUCTURE_KAFKA_COMPOSE_PROJECT:?set Kafka owner project}-operator
+services:
+  kafka-acl-provisioner:
+    image: ${AELEV_INFRASTRUCTURE_KAFKA_IMAGE:?set the same admitted Kafka image}
+    profiles: [provision]
+    entrypoint: [/opt/kafka/bin/kafka-acls.sh]
+    user: "${AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_UID:?set own operator UID}:${AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_GID:?set own operator GID}"
+    environment:
+      KAFKA_HEAP_OPTS: -Xms32m -Xmx128m
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 384m
+    cpus: 0.5
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - type: bind
+        source: ${AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT:?set minimal own operator properties and TLS directory}
+        target: /run/secrets/kafka-operator
+        read_only: true
+        bind: {create_host_path: false}
+    networks: [operator-routed]
+networks:
+  operator-routed:
+    name: ${AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_NETWORK:?set own routed operator network}

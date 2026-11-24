@@ -11,7 +11,7 @@
 | Межсервисный транспорт | [Kafka](../../kafka/SPEC.md), собственный Compose | Kafka; ресурсы прикладного клиента создаёт клиент |
 | Транзакционное хранение | [PostgreSQL](../../postgresql/SPEC.md), три SQL-узла, etcd и явно выбранное fencing | TLS PostgreSQL; отдельная административная подготовка базы/роли |
 | Объектное хранение | [MinIO](../../minio/SPEC.md), собственные sites и volumes | S3; buckets и credentials потребителя принадлежат ему |
-| Операторский вход и workload identity | [Keycloak](../../keycloak/SPEC.md), [SPIRE](../../spire/SPEC.md) | OIDC/PKCE и SPIFFE; административные полномочия не выдаются runtime-клиентам |
+| Операторский вход и workload identity | [Keycloak](../../keycloak/SPEC.md) | OIDC/PKCE и SPIFFE; административные полномочия не выдаются runtime-клиентам |
 | Навигация и состояния | [Platform UI](../../platform-ui/SPEC.md) | Владельческие декларации, состояния и изолированный browser UI |
 | Наблюдаемость | [Семь самостоятельных продуктов](../../observability/SPEC.md) | Метрики, журналы, трассы и устойчивая техническая доставка |
 | Публичный сетевой доступ | [Public Egress Gateway](../../public-egress-gateway/SPEC.md) | Ограниченный fetch с точным разрешением и mTLS |
@@ -21,7 +21,7 @@
 
 ## Профили и приёмка
 
-Core CLI по [контракту установки](../api/installation.md) готовит локальный состав, включая capability `translation`. Полный `full-local` задаёт [manifest](../../full-local.json): 15 владельцев, workload identity, наблюдаемость и разные подписанные provider/worker image digests. Реализация провайдера остаётся в отдельной поставке и видна композиции только через image-owned healthcheck, generic secret mount и opaque UDS; при её недоступности Translator сохраняет принятую работу.
+Core CLI по [контракту установки](../api/installation.md) готовит локальный состав, включая capability `translation`. Полный `full-local` задаёт [manifest](../../full-local.json): 14 владельцев, workload identity, наблюдаемость и разные подписанные provider/worker image digests. Реализация провайдера остаётся в отдельной поставке и видна композиции только через image-owned healthcheck, generic secret mount и opaque UDS; при её недоступности Translator сохраняет принятую работу.
 
 `init` сохраняет существующие env/identities, `build` не запускает процессы. [Clean-room runbook](../operations/clean-room-reproduction.md) задаёт входы, build, preflight, BOM, реальные lifecycle-проверки и независимый verifier. [Аудит готовности](../audit/production-readiness.md) связывает вывод с точными source commits и evidence; один health endpoint или старый отчёт не допускает новый выпуск.
 
@@ -29,7 +29,7 @@ Core CLI по [контракту установки](../api/installation.md) г
 
 Корень включает канонические владельческие рецепты, не копирует runtime-определения и не становится каталогом приложений. Прикладные topics, databases, buckets, OIDC clients, dashboards и grants создаёт потребитель через публичный административный вход соответствующего владельца. Общая и самостоятельная композиции не могут одновременно писать в одни volumes. Consumer shutdown не останавливает инфраструктуру.
 
-Сеть провайдера не заменяет TLS, SAN или identity. Локальный bridge не является межсерверной сетью. Production-площадка отдельно проверяет маршрутизацию, DNS/firewall, PKI/KMS/SVID, capacity, независимые failure domains, backup target, RPO/RTO и доставку тревог. Ограниченное восстановление сохраняет журнал и бюджет по [операторскому руководству](../../USER_MANUAL.md); запуск или обновление выпуска не разрешает возобновление приостановленной обработки.
+Сеть провайдера не заменяет TLS, SAN или identity. Локальный bridge не является межсерверной сетью. Production-площадка отдельно проверяет маршрутизацию, DNS/firewall, PKI/KMS, capacity, независимые failure domains, backup target, RPO/RTO и доставку тревог. Ограниченное восстановление сохраняет журнал и бюджет по [операторскому руководству](../../USER_MANUAL.md); запуск или обновление выпуска не разрешает возобновление приостановленной обработки.
 
 ## Официальные основания
 

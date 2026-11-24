@@ -9,13 +9,14 @@
 - Композиция самостоятельных владельцев использует официальный [`include` Docker Compose](https://docs.docker.com/reference/compose-file/include/), [модель сервисов, healthcheck, volumes и сетей](https://docs.docker.com/reference/compose-file/services/) и [файловые secrets](https://docs.docker.com/reference/compose-file/secrets/).
 - Межсервисные события опираются на [CloudEvents 1.0](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md), [Apache Kafka 3.9](https://kafka.apache.org/39/documentation/) и [JSON Schema 2020-12](https://json-schema.org/draft/2020-12).
 - Техническая телеметрия следует [OTLP](https://opentelemetry.io/docs/specs/otlp/) и документации [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/).
-- Удостоверения рабочих нагрузок следуют [SPIFFE Workload API](https://spiffe.io/docs/latest/spiffe-specs/spiffe_workload_api/) и официальной документации [SPIRE](https://spiffe.io/docs/latest/deploying/configuring/).
+- Workload mTLS использует автоматическую владельческую PKI по 0019 и [Python SSL](https://docs.python.org/3.13/library/ssl.html); URI principals не требуют identity daemon.
 - Встроенные технические журналы используют документированные SQLite [WAL](https://www.sqlite.org/wal.html), [backup API](https://www.sqlite.org/backup.html) и [PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous).
 
 ## Собственные инфраструктурные решения
 
 | Решение | Основные официальные основания |
 |---|---|
+| [00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire](../adr/00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md) | [Python SSL](https://docs.python.org/3.13/library/ssl.html), [OpenSSL x509](https://docs.openssl.org/3.5/man1/openssl-x509/), [Docker bind mounts](https://docs.docker.com/engine/storage/bind-mounts/) |
 | [00-INFRA-20261113-0018-independent-roles-and-translation-mtls](../adr/00-INFRA-20261113-0018-independent-roles-and-translation-mtls.md) | [Python ssl](https://docs.python.org/3.13/library/ssl.html), [Compose services](https://docs.docker.com/reference/compose-file/services/), [SPIFFE Workload API](https://spiffe.io/docs/latest/spiffe-specs/spiffe_workload_api/) |
 | [00-INFRA-20261105-0001-independent-infrastructure-product](../adr/00-INFRA-20261105-0001-independent-infrastructure-product.md) | [Compose include](https://docs.docker.com/reference/compose-file/include/), [Compose trust model](https://docs.docker.com/compose/trust-model/), [SLSA provenance](https://slsa.dev/spec/v1.1/provenance) |
 | [00-INFRA-20261106-0002-infrastructure-repository-layout](../adr/00-INFRA-20261106-0002-infrastructure-repository-layout.md) | [Compose include](https://docs.docker.com/reference/compose-file/include/), [GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), [artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) |

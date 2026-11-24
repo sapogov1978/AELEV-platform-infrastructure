@@ -1,0 +1,2 @@
+# Compatibility overlay for the existing single-node local recipe.
+services: {}

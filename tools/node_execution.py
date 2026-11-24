@@ -9,27 +9,21 @@ import fcntl
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import stat
 import subprocess
 import sys
 import tempfile
-from typing import Any
 import uuid
+from pathlib import Path
+from typing import Any
 
 LIMIT = 8 * 1024 * 1024
 PROCEDURES = {
-    "spire-install": ("sh", "spire/install.sh"),
-    "spire-export": ("sh", "spire/export.sh"),
-    "spire-bootstrap": ("python", "spire/bootstrap.py"),
     "translator-station": ("python", "translator-service/compute-runtime/station.py"),
 }
 ENVIRONMENT = {
-    "DRP_SPIRE_DOCKER_SOCKET_APPROVAL",
-    "AELEV_INFRASTRUCTURE_SPIRE_INITIAL_INPUT",
-    "AELEV_INFRASTRUCTURE_SPIRE_AUTHORITY_SOURCE",
     "DOCKER_CONFIG",
     "DOCKER_HOST",
 }
@@ -198,42 +192,6 @@ def validate(
             len(selected) == 1 and selected[0] in request["inputs"],
             "NODE_CONFIGURATION_BINDING_REQUIRED",
         )
-    elif procedure == "spire-bootstrap":
-        require(arguments[0] == "validate", "NODE_PROCEDURE_ACTION_INVALID")
-    elif procedure == "spire-install":
-        require(
-            arguments[0]
-            in {
-                "server",
-                "agent",
-                "inspect",
-                "authorize",
-                "export-bootstrap",
-                "observer",
-                "status-publisher",
-                "telemetry-sender",
-            },
-            "NODE_PROCEDURE_ACTION_INVALID",
-        )
-    if procedure == "spire-install":
-        require(len(arguments) >= 4, "NODE_SPIRE_ARGUMENTS_INVALID")
-        require(
-            all(
-                re.fullmatch(
-                    r"(?:sha256:[a-f0-9]{64}|[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64})",
-                    v,
-                )
-                for v in arguments[2:4]
-            ),
-            "NODE_SPIRE_IMMUTABLE_IMAGES_REQUIRED",
-        )
-    elif procedure == "spire-export":
-        require(
-            len(arguments) == 4
-            and arguments[3]
-            in {"server", "observer", "status-publisher", "telemetry-sender"},
-            "NODE_INDEPENDENT_ROLE_REQUIRED",
-        )
     environment = request["environment"]
     require(
         isinstance(environment, dict)
@@ -245,9 +203,7 @@ def validate(
         "NODE_ENVIRONMENT_INVALID",
     )
     for key, value in environment.items():
-        if key == "DRP_SPIRE_DOCKER_SOCKET_APPROVAL":
-            require(value == "operator-root-equivalent-v1", "NODE_SOCKET_SCOPE_INVALID")
-        elif key == "DOCKER_HOST":
+        if key == "DOCKER_HOST":
             require(value.startswith("unix:///"), "NODE_LOCAL_DAEMON_REQUIRED")
             absolute(value.removeprefix("unix://"), inspect=target_filesystem)
         else:

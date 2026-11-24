@@ -736,7 +736,7 @@ def main() -> None:
     ] + ["- " + item for item in checks]
     report += [
         "",
-        "WAN, SPIRE-ротация, защищённый аудит и аппаратная MFA "
+        "WAN, ротация production PKI, защищённый аудит и аппаратная MFA "
         "этим сценарием не проверялись.",
     ]
     if args.chromium is None:

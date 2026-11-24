@@ -1,16 +1,15 @@
 # AELEV Platform Infrastructure
 
+По [00-INFRA-0019](docs/adr/00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md) workload mTLS использует автоматическую владельческую PKI без SPIRE. Выдача, доставка, отчёты и обновление определены [контрактом](docs/api/workload-identity.md). Полный runtime берёт роли из full-local.json, сохраняет инкарнации и не выдаёт RESUME; приёмка новой поставки фиксируется отдельно.
+
+
 Опись всех владельческих ролей находится в [deployment-catalog.json](deployment-catalog.json); [проверка размещения](docs/api/placement.md) принимает явные узлы, replicas, immutable artifacts, credentials/state refs и сетевые связи. Текущий интерфейс проверяет план без запуска; он ещё не заменяет полный установочный workflow или физическую распределённую приёмку.
 
 Самостоятельная целенезависимая поставка технической инфраструктуры: Kafka, PostgreSQL, объектное хранение, идентификация, Platform UI, наблюдаемость, контролируемый сетевой доступ и перевод. Прикладные политики, topics, базы, buckets и полномочия потребителей принадлежат самим потребителям.
 
 ## Локальный запуск
 
-Для полного состава, включая наблюдаемость, egress и SPIRE, используйте `./infrastructure up --full-runtime`. `plan --full-runtime` показывает роли без изменений, `build --full-runtime` собирает без запуска, `status --full-runtime` проверяет весь runtime, `down --full-runtime` останавливает его с сохранением данных. Режим сохраняет владельческие credentials и требует отдельного handoff для несовпадающей старой инкарнации. [Контракт](docs/api/installation.md#полный-локальный-профиль) отделяет runtime health от приёмки и допуска площадки.
-
-В local/test `up --full-runtime --spire-local-input PRIVATE_CONFIG` дополнительно готовит собственную PKI SPIRE и может получить scoped Grafana tokens после готовности core. Два client identity поступают от операторов телеметрии и Platform UI; внешние CA-ключи не передаются. Автоматически созданные временные Grafana-права снимаются после установки. Формат входа и обязательное фактическое сопровождение сертификатов описаны в [API](docs/api/installation.md#полный-локальный-профиль).
-
-Для нового SPIRE передайте подготовленный оператором initial bundle: `./infrastructure up --full-runtime --spire-initial-input PATH`. После готовности core вызываются собственные [bootstrap и экспорт SPIRE](spire/README.md#запуск). Действующая установка использует прежнюю публичную привязку и сохраняет физический проект; полный режим учитывает её четыре точные инкарнации вместе с core. Экспорт может писать в отдельный каталог без изменения ручного `.env`. Нативная приёмка fresh bootstrap и полного совместного запуска кандидата ещё не завершена.
+Для полного состава, включая наблюдаемость и egress, используйте `./infrastructure up --full-runtime`. `plan --full-runtime` показывает роли без изменений, `build --full-runtime` собирает без запуска, `status --full-runtime` проверяет весь runtime, `down --full-runtime` останавливает его с сохранением данных. Режим сохраняет владельческие credentials и требует отдельного handoff для несовпадающей старой инкарнации. [Контракт](docs/api/installation.md#полный-локальный-профиль) отделяет runtime health от приёмки и допуска площадки.
 
 Требуются Docker Engine/Desktop с Linux containers, Compose 2.24.4+, Python 3.11+ и OpenSSL. После клонирования этого репозитория выполните:
 
@@ -30,7 +29,7 @@
 
 Ограниченный состав без `translation` не требует ключа её provider и не мигрирует настройки Translator. Общая create-only подготовка env/PKI сохраняется; полный и обычный запуск без выбора capabilities по-прежнему требуют настоящий credential.
 
-Опубликованный [выпуск `full-local` 1.1.3](https://github.com/sapogov1978/AELEV-platform-infrastructure/releases/tag/v1.1.3), source `610e7c0f6ceabff855fd20cfc2760ad866518d67`, прошёл [CI 26/26](https://github.com/sapogov1978/AELEV-platform-infrastructure/actions/runs/42984726705), [clean-room 12/12](https://github.com/sapogov1978/AELEV-platform-infrastructure/actions/runs/42984835085), независимый verifier и проверку всех 27 release assets после обратного скачивания. Профиль включает 15 владельцев, workload identity, наблюдаемость и выбранную пару подписанных provider/worker images. Provider владеет OpenAI Responses API, model lock и prompt; Infrastructure видит opaque UDS-контракт и generic secret file. SPIRE сохраняет выбранный native `no`, UID/GID восстановленных ролей и закрыто читает host inputs другого Linux UID. Машиночитаемый состав, preflight, BOM и воспроизведение описаны в [clean-room runbook](docs/operations/clean-room-reproduction.md). Допуск конкретной площадки и обновление её работающей установки выполняются отдельно.
+Исторический выпуск 1.1.3 сохраняет прежние source, assets и результаты приёмки. Они не подтверждают изменённый состав 0019; новый runtime требует отдельной квалификации.
 
 Быстрый core-запуск предназначен для локального ознакомления. Для production-площадки реальные grants, сертификаты рабочих нагрузок, защищённые endpoints, backup, ресурсный допуск выбранного провайдера и независимые области отказа подготавливаются по руководствам владельцев. Обычный запуск не разрешает возобновление ранее приостановленной обработки.
 
@@ -49,7 +48,7 @@ python3 tools/build_bundle.py --output dist/AELEV-platform-infrastructure-1.1.3.
 
 ## Документация и сопровождение
 
-Сервисы расположены прямо в корне: `kafka/`, `postgresql/`, `minio/`, `keycloak/`, `spire/`, `public-egress-gateway/`, `platform-ui/`, `observability/` и `translator-service/`. Здесь же находятся `compose.yml`, `bootstrap.py` и `release.json`; промежуточного `services/infrastructure` в исходниках нет. [00-INFRA-20261106-0002-infrastructure-repository-layout](docs/adr/00-INFRA-20261106-0002-infrastructure-repository-layout.md) описывает новое размещение и совместимость существующих установок.
+Сервисы расположены прямо в корне: `kafka/`, `postgresql/`, `minio/`, `keycloak/`, `public-egress-gateway/`, `platform-ui/`, `observability/` и `translator-service/`. Здесь же находятся `compose.yml`, `bootstrap.py` и `release.json`; промежуточного `services/infrastructure` в исходниках нет. [00-INFRA-20261106-0002-infrastructure-repository-layout](docs/adr/00-INFRA-20261106-0002-infrastructure-repository-layout.md) описывает новое размещение и совместимость существующих установок.
 
 - [Видение](docs/00-vision.md), [аксиомы](docs/01-axioms.md), [обзор](docs/03-system-overview.md).
 - [Агентская карта репозитория](INDEX.md) — высокоуровневый ответ «что и где искать» в дополнение к Graphify.

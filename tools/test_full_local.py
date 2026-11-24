@@ -36,6 +36,17 @@ GATE_SPEC.loader.exec_module(clean_room_gate)
 
 
 class FullLocalContractTests(unittest.TestCase):
+    def test_unknown_kafka_owner_profile_refuses_before_docker(self) -> None:
+        manifest = {"root_compose": {"file": "compose.yml", "profiles": []}}
+        with tempfile.TemporaryDirectory() as temporary:
+            with mock.patch.dict(
+                os.environ, {"AELEV_INFRASTRUCTURE_KAFKA_PROFILE": "../foreign"}
+            ):
+                with self.assertRaisesRegex(
+                    full_local.FullLocalError, "KAFKA_PROFILE_INVALID"
+                ):
+                    full_local.compose_prefix(manifest, Path(temporary))
+
     def test_repository_contract_is_complete(self) -> None:
         manifest, errors = full_local.validate_contract(ROOT)
         self.assertEqual(errors, [])
@@ -66,11 +77,6 @@ class FullLocalContractTests(unittest.TestCase):
                         "ad48844"
                     ),
                 },
-                {
-                    "id": "spire-installer-approval",
-                    "kind": "operator-confirmation",
-                    "owner": "operator",
-                },
             ],
         )
         self.assertEqual(
@@ -97,7 +103,7 @@ class FullLocalContractTests(unittest.TestCase):
                         "@sha256:162f07e6fd043eb3d9e04e7c415bee07771321a6f7f3864f"
                         "cba0ce1f80dd941e"
                     ),
-                }
+                },
             ],
         )
         self.assertEqual(
@@ -132,7 +138,7 @@ class FullLocalContractTests(unittest.TestCase):
                 },
             ],
         )
-        self.assertEqual(len(plan["acceptance_functions"]), 12)
+        self.assertEqual(len(plan["acceptance_functions"]), 10)
 
     def test_gate_stages_cover_each_function_once(self) -> None:
         manifest = json.loads((ROOT / "full-local.json").read_text())
@@ -150,7 +156,6 @@ class FullLocalContractTests(unittest.TestCase):
         model = {
             "services": {
                 "delivery": {"image": "archive-with-different-entrypoint"},
-                "spire-telemetry-sender": {"image": "spire-sender"},
                 "grafana": {"image": "grafana"},
                 "translator-api": {"image": "translator"},
             }

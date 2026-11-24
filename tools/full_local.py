@@ -209,6 +209,17 @@ def validate_contract(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
 
 
 def compose_prefix(manifest: dict[str, Any], root: Path = ROOT) -> list[str]:
+    owner_environment = root / "kafka/.env"
+    profile = os.environ.get(
+        "AELEV_INFRASTRUCTURE_KAFKA_PROFILE",
+        read_env(owner_environment, root).get(
+            "AELEV_INFRASTRUCTURE_KAFKA_PROFILE", "local"
+        )
+        if owner_environment.exists()
+        else "local",
+    )
+    if profile not in {"local", "network"}:
+        raise FullLocalError("KAFKA_PROFILE_INVALID")
     row = manifest["root_compose"]
     arguments = ["docker", "compose", "-f", str(root / row["file"])]
     for profile in row["profiles"]:

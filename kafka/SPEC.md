@@ -1,5 +1,13 @@
 # kafka: спецификация
 
+## Защищённый сетевой профиль
+
+Восстановлен существующий профиль из commit `9ae915f`, без изменения Kafka 3.9.1 image, Dockerfile, topology, data volume или нативной C-пробы. `compose.network.yml` требует клиентский сертификат на CLIENT/SSL, включает KRaft StandardAuthorizer и default deny; broker/operator superusers заданы точными Subject DN. Controller SSL и технический HEALTH listener доступны только через loopback процесса. HEALTH не имеет superuser/предметных ACL и не является внешним PLAINTEXT endpoint.
+
+Канонический root включает `compose.selected.yml`, выбирающий ровно `local|network` через владельческий `AELEV_INFRASTRUCTURE_KAFKA_PROFILE`. CLI отказывает неизвестному значению до Docker. `network` требует явные cluster ID, broker identity root/read GID, superusers и достижимый CLIENT advertised origin. Defaults прежнего local профиля сохраняются только для совместимости; полный защищённый запуск явно требует network.
+
+Издатель состояния использует объявленный endpoint и собственный mTLS client для ApiVersions; TLS/hostname errors дают UNKNOWN без PLAINTEXT fallback. Его client не получает admin key или права читать предметные topics. Владельцы контрактов готовят topics и ACL до потребителей; инфраструктура не содержит каталога предметных ресурсов. Продление PKI и применение изменённого broker PEM остаются владельческими lifecycle/activation gates, а не обещанием автоматического TLS reload в этом профиле.
+
 Присутствие собственного издателя, штатная подтверждённая отписка и потеря связи определяются только [каноническим UI-контрактом](../docs/api/platform-ui-injection.md#присутствие-и-штатная-отписка) и 00-INFRA-20261106-0008-platform-ui-owner-injection. Отписка скрывает модуль без удаления журнала или изменения ревизии; отсутствие публикаций без отписки оставляет строку с потерей связи. Повтор и восстановление сохраняют владельца, UUID, последовательность и точные неподтверждённые байты.
 
 Нативная топология, ответственность, безопасность и сроки хранения определены в [документации развёртывания](../docs/architecture/deployment.md), относящихся к продукту принятых ADR и [README](README.md). Конкретные потребители, их данные/контракты и политики не входят в поставку инфраструктуры.

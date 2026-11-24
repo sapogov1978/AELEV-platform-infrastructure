@@ -1,6 +1,22 @@
 # Руководство translator-service
 
-Независимое размещение provider и worker определяется [00-INFRA-0018](../docs/adr/00-INFRA-20261113-0018-independent-roles-and-translation-mtls.md) и [сетевым руководством](compute-runtime/README.md#независимое-сетевое-размещение). Worker использует явные `AELEV_TRANSLATOR_PROVIDER_TRANSPORT=mtls`, `AELEV_TRANSLATOR_PROVIDER_URL=https://...` и `AELEV_TRANSLATOR_PROVIDER_TLS_ROOT`; в client identity policy `environment` совпадает с `AELEV_ENVIRONMENT`, а production допускает только `spire-file-v1`. TLS/config/transport failures оставляют job в прежнем retry; настройка сети не запускает обработку, не меняет очередь и не даёт `RESUME`.
+## Точные Kafka-права перед запуском
+
+В профиле Kafka с `StandardAuthorizer` и запретом доступа по умолчанию сначала запустите только брокер в той же инфраструктурной композиции, примените права и затем запускайте topic-provisioner, consumers и outbox. Runtime и topic-admin используют разные собственные сертификаты и principals; broker key не заимствуется. При совместном полном запуске первая стадия — `python bootstrap.py up --capability kafka --no-build` из корня инфраструктуры, последующая — `python bootstrap.py up --full-runtime --no-build`; координатор и том брокера совпадают.
+
+Из каталога Translator экспортируйте декларацию, передав настоящие DN собственных сертификатов и имена двух групп из своей конфигурации:
+
+```sh
+poetry run python -m translator_service.kafka_permissions \
+  --principal 'User:CN=your-runtime' \
+  --topic-admin-principal 'User:CN=your-topic-admin' \
+  --normal-group your-normal-group \
+  --priority-group your-priority-group > kafka-acls.json
+```
+
+Это публичный список аргументов, без credentials и сетевых действий. Отдельный оператор с собственной административной identity применяет каждый список штатным `kafka-acls.sh` через [Kafka operator recipe](../kafka/USER_MANUAL.md). Результат команды экспорта не означает, что права уже установлены. Выделенный topic-admin получает создание и описание только шести собственных topics v1/v2; runtime — чтение четырёх request topics, запись двух result topics и двух request topics v2 для собственного операторского `/v1/translate`, чтение двух точных групп и существующее `IdempotentWrite`. Wildcard, право менять ACL и административный доступ к чужим topics не выдаются. Основание — [официальная документация Kafka по авторизации](https://kafka.apache.org/39/documentation/#security_authz).
+
+Независимое размещение provider и worker определяется [00-INFRA-0018](../docs/adr/00-INFRA-20261113-0018-independent-roles-and-translation-mtls.md) и [сетевым руководством](compute-runtime/README.md#независимое-сетевое-размещение). Worker использует явные `AELEV_TRANSLATOR_PROVIDER_TRANSPORT=mtls`, `AELEV_TRANSLATOR_PROVIDER_URL=https://...` и `AELEV_TRANSLATOR_PROVIDER_TLS_ROOT`; в client identity policy `environment` совпадает с `AELEV_ENVIRONMENT`, а production допускает owner-managed `pem-files-v1` с утверждённым issuer и актуальным lifecycle report. TLS/config/transport failures оставляют job в прежнем retry; настройка сети не запускает обработку, не меняет очередь и не даёт `RESUME`.
 
 ## Отдельный образ издателя
 

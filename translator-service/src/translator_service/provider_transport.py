@@ -29,6 +29,7 @@ def mode() -> Literal["uds", "mtls"]:
             for key in (
                 "AELEV_TRANSLATOR_PROVIDER_URL",
                 "AELEV_TRANSLATOR_PROVIDER_TLS_ROOT",
+                "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG",
             )
         )
     ):
@@ -41,6 +42,9 @@ def request(
 ) -> httpx.Response:
     origin = os.environ.get("AELEV_TRANSLATOR_PROVIDER_URL", "")
     root = os.environ.get("AELEV_TRANSLATOR_PROVIDER_TLS_ROOT", "")
+    lifecycle = os.environ.get(
+        "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG", ""
+    )
     try:
         parsed = urlsplit(origin)
         selected_port = 443 if parsed.port is None else parsed.port
@@ -60,6 +64,8 @@ def request(
             or not 1 <= selected_port <= 65535
             or not root
             or not Path(root).is_absolute()
+            or not lifecycle
+            or not Path(lifecycle).is_absolute()
         ):
             raise ValueError
         host, port = parsed.hostname, selected_port
@@ -80,7 +86,9 @@ def request(
     deadline.daemon = True
     deadline.start()
     try:
-        identity = Identity(Path(root), "translator-service", "client")
+        identity = Identity(
+            Path(root), "translator-service", "client", lifecycle_config=Path(lifecycle)
+        )
         if identity.policy["environment"] != os.environ.get(
             "AELEV_ENVIRONMENT", "production"
         ):

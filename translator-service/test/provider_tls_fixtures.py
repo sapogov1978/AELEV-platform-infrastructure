@@ -6,6 +6,7 @@ import hashlib
 import json
 import ssl
 import subprocess
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -37,7 +38,7 @@ class Authority:
             "ec_paramgen_curve:prime256v1",
             "-nodes",
             "-days",
-            "1",
+            "365",
             "-subj",
             "/CN=ephemeral-test-authority",
             "-addext",
@@ -110,7 +111,7 @@ class Authority:
             )
         now = datetime.now(UTC)
         before = now - timedelta(minutes=10)
-        after = now + timedelta(minutes=-1 if expired else 10)
+        after = now + (timedelta(minutes=-1) if expired else timedelta(days=90))
         openssl(
             "ca",
             "-batch",
@@ -142,36 +143,51 @@ def delivered(
     policy = {
         "schema_version": 1,
         "environment": "test",
-        "delivery": "spire-file-v1",
+        "delivery": "pem-files-v1",
         "server_spiffe_id": SERVER,
         "client_spiffe_id": CLIENT,
     }
     (root / "identity.json").write_text(json.dumps(policy))
-    raw = key.read_bytes() + cert.read_bytes()
-    bundle = authority.cert.read_bytes()
-    generation = hashlib.sha256(raw + bundle).hexdigest()
-    directory = root / "generations" / generation
-    directory.mkdir(parents=True, exist_ok=True)
-    (directory / "tls.pem").write_bytes(raw)
-    (directory / "tls.pem").chmod(0o600)
-    (directory / "bundle.pem").write_bytes(bundle)
-    expires = openssl("x509", "-in", str(cert), "-noout", "-enddate").split("=", 1)[1]
-    serial = openssl("x509", "-in", str(cert), "-noout", "-serial").split("=", 1)[1]
-    marker = {
-        "owner": "spire-svid-delivery",
+    leaf = root / ("server.crt" if role == "server" else "client.crt")
+    leaf.write_bytes(cert.read_bytes())
+    private = root / ("server.key" if role == "server" else "client.key")
+    private.write_bytes(key.read_bytes())
+    private.chmod(0o600)
+    (root / ("client-ca.crt" if role == "server" else "ca.crt")).write_bytes(
+        authority.cert.read_bytes()
+    )
+    settings = {
+        "consumer_owner": OWNER,
+        "report": str(root / "owner-report.json"),
+        "certificates": {"own-leaf": str(leaf)},
+    }
+    (root / "owner-settings.json").write_text(json.dumps(settings))
+    expires = ssl.cert_time_to_seconds(
+        openssl("x509", "-in", str(cert), "-noout", "-enddate").split("=", 1)[1]
+    )
+    ca_expires = ssl.cert_time_to_seconds(
+        openssl("x509", "-in", str(authority.cert), "-noout", "-enddate").split("=", 1)[
+            1
+        ]
+    )
+    report = {
         "schema_version": 1,
-        "state": "READY",
-        "environment": "test",
-        "spiffe_id": own,
-        "updated_at": datetime.now(UTC).isoformat(),
-        "expires_at": datetime.fromtimestamp(
-            ssl.cert_time_to_seconds(expires), UTC
-        ).isoformat(),
-        "serial": str(int(serial, 16)),
-        "generation": generation,
-        "tls_sha256": hashlib.sha256(raw).hexdigest(),
-        "bundle_sha256": hashlib.sha256(bundle).hexdigest(),
+        "owner": "telemetry-certificate-renewal",
+        "consumer_owner": OWNER,
+        "ready": True,
+        "renewal_healthy": True,
+        "checked_at": time.time(),
+        "last_success_at": time.time(),
+        "certificates": [
+            {
+                "id": "own-leaf",
+                "healthy": True,
+                "certificate_sha256": hashlib.sha256(leaf.read_bytes()).hexdigest(),
+                "certificate_expires_at": expires,
+                "ca_expires_at": ca_expires,
+            }
+        ],
     }
     temporary = root / "new.json"
-    temporary.write_text(json.dumps(marker))
-    temporary.replace(root / "current.json")
+    temporary.write_text(json.dumps(report))
+    temporary.replace(root / "owner-report.json")

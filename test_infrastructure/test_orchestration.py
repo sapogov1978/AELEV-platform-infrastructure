@@ -82,15 +82,13 @@ def test_root_is_only_inclusion_not_runtime() -> None:
     assert ":-" not in compose
     assert "AELEV_INFRASTRUCTURE_COMPOSE_PROJECT:?" in compose
     assert "./translator-service/compose.remote.yml" in compose
-    assert compose.count("./kafka/compose.yml") == 1
+    assert compose.count("./kafka/compose.selected.yml") == 1
     assert compose.count("./platform-ui/compose.local-keycloak.yml") == 1
     assert compose.count("./platform-ui/compose.local-bridge.yml") == 1
     assert compose.count("./keycloak/compose.local-bridge.yml") == 1
     assert compose.count("env_file:") == 8
     assert compose.count("./public-egress-gateway/compose.yml") == 1
-    assert compose.count("./spire/compose.group.yml") == 1
-    assert "./spire/compose.yml" not in compose
-    assert "profiles: [workload-identity]" in (ROOT / "spire/compose.yml").read_text()
+    assert "spire" not in compose.lower()
 
 
 def test_kafka_provider_does_not_include_or_depend_on_translator() -> None:
@@ -364,8 +362,8 @@ def test_unknown_grafana_message_never_becomes_persisted_text() -> None:
         ),
         ("permission denied: /secret/path", "RUNTIME_PERMISSION_DENIED"),
         (
-            "[infrastructure] FULL_RUNTIME_SPIRE_PUBLIC_EXPORT_REQUIRED\n",
-            "FULL_RUNTIME_SPIRE_PUBLIC_EXPORT_REQUIRED",
+            "[infrastructure] FULL_RUNTIME_OWNER_HANDOFF_REQUIRED\n",
+            "FULL_RUNTIME_OWNER_HANDOFF_REQUIRED",
         ),
         (
             "progress\n[infrastructure] FULL_RUNTIME_COMMAND_RESULT_UNKNOWN\n",
@@ -380,7 +378,7 @@ def test_unknown_grafana_message_never_becomes_persisted_text() -> None:
             "COMPOSE_UP_FAILED",
         ),
         (
-            "[infrastructure] FULL_RUNTIME_SPIRE_PUBLIC_EXPORT_REQUIRED secret=value",
+            "[infrastructure] FULL_RUNTIME_OWNER_HANDOFF_REQUIRED secret=value",
             "COMPOSE_UP_FAILED",
         ),
         ("unexpected token=must-not-survive", "COMPOSE_UP_FAILED"),

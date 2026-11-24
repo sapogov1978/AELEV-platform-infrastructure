@@ -4,7 +4,7 @@
 
 | Техническая поверхность | Владелец и контракт | Ограничение |
 |---|---|---|
-| SPIRE Server/Agent и SPIFFE Workload API | [Workload identity](workload-identity.md), [SPIRE SPEC](../../spire/SPEC.md) | Стандартные протоколы удостоверений; административные полномочия не выдаются потребителю |
+| Владельческая mTLS | [Workload identity](workload-identity.md) | Автоматическое сопровождение PEM и точные URI; административные полномочия не выдаются потребителю |
 | OTLP | [Telemetry](telemetry.md), [Collector](../../observability/otel-collector/SPEC.md) | Только техническая телеметрия; устойчивый межузловой вход определяется HTTPS-квитанциями владельца |
 | Публичный fetch | [Public Egress Gateway](../../public-egress-gateway/SPEC.md) | Собственный HTTPS/mTLS `/v1/fetch`, точный grant, без предметного решения |
 | Операторский browser UI | [Platform UI injection](platform-ui-injection.md) | Собственные HTTPS/OIDC API и ограниченный browser bridge; без передачи токенов |

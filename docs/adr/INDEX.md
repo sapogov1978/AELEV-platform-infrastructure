@@ -6,6 +6,7 @@
 
 | Решение | Зафиксированный выбор |
 |---|---|
+| [00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire](00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md) | mTLS и точные URI сохраняются; SPIRE удалён, автоматическая выдача и обновление принадлежат owner PKI. |
 | [00-INFRA-20261113-0018-independent-roles-and-translation-mtls](00-INFRA-20261113-0018-independent-roles-and-translation-mtls.md) | Все самостоятельные роли/реплики допускают разнесённое размещение; Translator получает отдельные HTTPS/mTLS provider/worker placements без общего socket-тома. |
 | [00-INFRA-20261112-0017-full-runtime-startup](00-INFRA-20261112-0017-full-runtime-startup.md) | Полный штатный runtime сохраняет инкарнации и отделён от acceptance-сценариев и quality admission. |
 | [00-INFRA-20261105-0001-independent-infrastructure-product](00-INFRA-20261105-0001-independent-infrastructure-product.md) | Platform Infrastructure является самостоятельным, независимо выпускаемым продуктом; потребители не владеют его жизненным циклом или ресурсами. |

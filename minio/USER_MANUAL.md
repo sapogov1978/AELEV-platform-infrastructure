@@ -118,7 +118,7 @@ install -m 640 /secure/idp-ca.crt secrets/status/identity-ca.crt
 chmod 640 secrets/status/publisher.key secrets/status/publisher.crt
 ```
 
-Тестовую CA издателей создаёт оператор локальной оболочки при её явной подготовке PKI; берутся именно `issuer/publisher.crt/key`, не серверный ключ UI. В рабочей среде последнее подписание локальной CA не выполняют: удостоверение и обновляемую identity доставляет утверждённая PKI/SPIRE по [00-INFRA-20261106-0007-workload-and-operator-identity](../docs/adr/00-INFRA-20261106-0007-workload-and-operator-identity.md). CSR можно передать CA, закрытый ключ нельзя. Перед включением издателя доставьте также перечисленные файлы нативных проб и выполните собственный `--profile provision run --rm minio-status-provision` из раздела запуска.
+Тестовую CA издателей создаёт оператор локальной оболочки при её явной подготовке PKI; берутся именно `issuer/publisher.crt/key`, не серверный ключ UI. В рабочей среде последнее подписание локальной CA не выполняют: удостоверение и обновляемую identity доставляет утверждённая PKI по [00-INFRA-20261106-0007-workload-and-operator-identity](../docs/adr/00-INFRA-20261106-0007-workload-and-operator-identity.md). CSR можно передать CA, закрытый ключ нельзя. Перед включением издателя доставьте также перечисленные файлы нативных проб и выполните собственный `--profile provision run --rm minio-status-provision` из раздела запуска.
 
 
 Для локальной пробы после собственного генератора достаточно доставить публичное доверие: `install -d -m 750 secrets/status`, затем `install -m 640 secrets/sites-ca.crt secrets/status/probe-ca.crt`. Приватный MinIO key и root-password издателю не передаются.

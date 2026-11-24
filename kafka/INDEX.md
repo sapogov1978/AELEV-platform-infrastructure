@@ -15,3 +15,5 @@
 | Изолированный жизненный тест, рабочая выкладка и проверка реальной копии | [Результат 21 октября](test/native-health-result-20261021.md), `test/native_health_docker.py`, `test/cold_backup_verify.py` |
 
 Владение topics и межсервисный транспорт определяет [00-INFRA-20261106-0005-kafka-cloudevents-contracts](../docs/adr/00-INFRA-20261106-0005-kafka-cloudevents-contracts.md).
+
+Сетевой профиль: [compose.network.yml](compose.network.yml), root selector [compose.selected.yml](compose.selected.yml); [TLS и ACL](USER_MANUAL.md#защищённое-сетевое-подключение).

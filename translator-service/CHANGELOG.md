@@ -1,5 +1,7 @@
 # Изменения translator-service
 
+- 2026-11-24: добавлен чистый экспорт точных native Kafka ACL для собственных шести topics и двух реальных consumer groups, с отдельной topic-admin identity. Права выдаются на default-deny broker до запуска topic-provisioner, consumers и outbox; экспорт не выполняет сетевых действий или RESUME.
+
 - 2026-11-14: в самостоятельных network templates закреплены квалифицированный main worker 03191fa и выпущенный provider 9d1929b. Новые слои main worker проверены повторно; результаты кандидата не перенесены автоматически. Полный installation workflow, canonical queue/quality и production site admission остаются отдельными gates.
 
 - 2026-11-14: проверенный Psycopg 3.3.9 принят в main с изменением только driver dependency pair; сохранены Python 3.13.7, Bookworm и PostgreSQL server profile. Допуск candidate image не переносится автоматически на новый main-ref artifact; runtime pins и рабочий контур ещё не переключены.

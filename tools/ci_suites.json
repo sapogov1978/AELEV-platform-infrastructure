@@ -62,10 +62,6 @@
       "mode": "pytest"
     },
     {
-      "path": "spire",
-      "mode": "pytest"
-    },
-    {
       "path": "test_infrastructure",
       "mode": "pytest"
     },
