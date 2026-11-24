@@ -503,6 +503,12 @@ def prepare_status_output_roots(
                 and key == "AELEV_INFRASTRUCTURE_PLATFORM_UI_SECRET_ROOT"
             ):
                 continue
+            if (
+                owner == (root / "kafka").resolve()
+                and key == "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT"
+            ):
+                # Native ACL inputs are supplied by that operator, not HTTP output.
+                continue
             if not key.endswith(
                 ("_UI_SECRET_ROOT", "_OIDC_SECRET_ROOT", "_OPERATOR_SECRET_ROOT")
             ):
@@ -632,6 +638,12 @@ def prepare_local_operator_trust(
         env_path = root / relative
         owner = env_path.parent.resolve()
         for key, value in read_env(env_path, root).items():
+            if (
+                owner == (root / "kafka").resolve()
+                and key == "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT"
+            ):
+                # Kafka TLS verifies its broker; IdP trust belongs to HTTP roles.
+                continue
             if not key.endswith("_OPERATOR_SECRET_ROOT"):
                 continue
             secret_root = (owner / value).resolve()

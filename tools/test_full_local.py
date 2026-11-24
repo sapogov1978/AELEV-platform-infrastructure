@@ -113,17 +113,16 @@ class FullLocalContractTests(unittest.TestCase):
                     "id": "translation-provider-image",
                     "owner": "translation-provider",
                     "admitted_reference": (
-                        "ghcr.io/sapogov1978/aelev-translation-provider@sha256:"
-                        "97d7604113008b93781061a0bbba2404bcd7769b864e3ade268b71a483e4f70a"
+                        "aelev-translation-provider@sha256:"
+                        "95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744"
                     ),
                 },
                 {
                     "id": "translator-worker-image",
                     "owner": "translator-service",
                     "admitted_reference": (
-                        "ghcr.io/sapogov1978/"
-                        "aelev-platform-infrastructure-translator-worker@sha256:"
-                        "d68d70243a6746cbe9dbdd537b2d773f701c9cd44daabbeac78d88a0e6fa98a5"
+                        "aelev-translator-worker@sha256:"
+                        "76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670"
                     ),
                 },
                 {
@@ -535,6 +534,84 @@ class FullLocalContractTests(unittest.TestCase):
             self.assertEqual(
                 full_local.prepare_local_operator_trust(manifest, root), []
             )
+
+    def test_blank_native_kafka_operator_is_not_http_trust_or_output(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ca = root / "keycloak/secrets/https/ca.crt"
+            ca.parent.mkdir(parents=True)
+            ca.write_bytes(b"local-idp-public-ca\n")
+            env = root / "kafka/.env"
+            env.parent.mkdir()
+            env.write_text("AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT=\n")
+            manifest = {"environment_files": ["kafka/.env"]}
+            before = env.read_bytes()
+            self.assertEqual(full_local.prepare_status_output_roots(manifest, root), [])
+            self.assertEqual(
+                full_local.prepare_local_operator_trust(manifest, root), []
+            )
+            self.assertEqual(env.read_bytes(), before)
+            self.assertEqual(set(env.parent.iterdir()), {env})
+
+    def test_configured_native_kafka_input_and_uid_are_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ca = root / "keycloak/secrets/https/ca.crt"
+            ca.parent.mkdir(parents=True)
+            ca.write_bytes(b"local-idp-public-ca\n")
+            native = root / "own-native-operator"
+            native.mkdir(mode=0o700)
+            properties = native / "own.properties"
+            properties.write_bytes(b"security.protocol=SSL\n")
+            properties.chmod(0o600)
+            env = root / "kafka/.env"
+            env.parent.mkdir()
+            env.write_text(
+                f"AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT={native}\n"
+                "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_UID=10001\n"
+                "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_GID=10001\n"
+            )
+            manifest = {"environment_files": ["kafka/.env"]}
+            before = (
+                env.read_bytes(),
+                properties.read_bytes(),
+                native.stat().st_mode,
+                properties.stat().st_mode,
+            )
+            self.assertEqual(full_local.prepare_status_output_roots(manifest, root), [])
+            self.assertEqual(
+                full_local.prepare_local_operator_trust(manifest, root), []
+            )
+            self.assertEqual(
+                full_local.adapt_created_env_identities(manifest, set(), root), []
+            )
+            self.assertEqual(
+                (
+                    env.read_bytes(),
+                    properties.read_bytes(),
+                    native.stat().st_mode,
+                    properties.stat().st_mode,
+                ),
+                before,
+            )
+            self.assertEqual(set(native.iterdir()), {properties})
+
+    def test_http_operator_invalid_root_still_refuses(self) -> None:
+        for value in ("", "../foreign"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                ca = root / "keycloak/secrets/https/ca.crt"
+                ca.parent.mkdir(parents=True)
+                ca.write_bytes(b"local-idp-public-ca\n")
+                env = root / "owner/.env"
+                env.parent.mkdir()
+                env.write_text(f"OWNER_OPERATOR_SECRET_ROOT={value}\n")
+                with self.assertRaisesRegex(
+                    full_local.FullLocalError, "OWNER_OPERATOR_PATH_INVALID"
+                ):
+                    full_local.prepare_local_operator_trust(
+                        {"environment_files": ["owner/.env"]}, root
+                    )
 
     def test_local_status_identities_are_owner_local_and_create_only(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

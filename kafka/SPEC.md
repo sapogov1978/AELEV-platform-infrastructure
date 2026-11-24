@@ -1,5 +1,7 @@
 # kafka: спецификация
 
+Native `AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT` не является HTTP/OIDC credential/output root: он исключён только в собственном Kafka owner из root output/IdP trust preparation. Пустой optional native root не требует файлов до выбора ACL-операции; настроенный root и явные operator UID/GID сохраняются. Права и path guards остальных HTTP-операторов не ослабляются. Native ACL recipe по-прежнему требует готовый минимальный каталог и `create_host_path:false`.
+
 ## Защищённый сетевой профиль
 
 Восстановлен существующий профиль из commit `9ae915f`, без изменения Kafka 3.9.1 image, Dockerfile, topology, data volume или нативной C-пробы. `compose.network.yml` требует клиентский сертификат на CLIENT/SSL, включает KRaft StandardAuthorizer и default deny; broker/operator superusers заданы точными Subject DN. Controller SSL и технический HEALTH listener доступны только через loopback процесса. HEALTH не имеет superuser/предметных ACL и не является внешним PLAINTEXT endpoint.

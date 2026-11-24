@@ -2,7 +2,7 @@
   "schema_version": 1,
   "product": "platform-infrastructure",
   "sources": {
-    "full-local.json": "58aa2571bc11f5b1bd4c351c271ddacb7d6b48654349f7af7a384b00a6819573",
+    "full-local.json": "95fa0f36e7a22d7b64aaec2736fbe4c78ad5eff59e04fdc4a294611287e577dc",
     "kafka/compose.local.yml": "c2648e5d1f857bfa01f5931280c0fb1d8e587484715b0577f9f621d0ded02a87",
     "kafka/compose.network.yml": "2231043cede91757d40cb1717509b77d167a40178e34bf4bb46965808a2bf639",
     "kafka/compose.operator.yml": "4c0736493f899b7d0932fc7e67405b214a588b89d2e6a483d5e6f963bc53cff9",

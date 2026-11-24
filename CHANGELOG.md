@@ -2,6 +2,14 @@
 
 ## 2026-11-24 — Владельческая mTLS без SPIRE
 
+- Исправлен обнаруженный реальным fresh init конфликт optional Kafka ACL operator: ровно его native SECRET_ROOT исключён из подготовки HTTP/OIDC output и IdP trust. Пустой root и готовые native inputs/UID/GID сохраняются; действующие HTTP guards и create-only trust не меняются. Три filesystem-регрессии и полный узкий full_local набор (21 тест) прошли без Docker.
+
+- Штатный Translator station prepare теперь сохраняет проверенные точные локальные артефакты без безусловного registry pull: обязательны реальный RepoDigest, прежние source/role labels, Linux и UID/GID10001. Отсутствующий образ скачивается адресно и проверяется заново; ошибочные metadata/daemon закрыто отклоняются. 26 узких station tests прошли; это не новый admission flag и не перенос production claims.
+
+- После настоящего nonbillable UDS probe закреплены новые native ARM64 provider/worker references с отдельным локальным qualification report. Документ фиксирует фактический source/runtime-input hash и image digests; прежние подписи, CI, другие CPU и model quality этим образам не приписываются. Обычная проверка manifest/env/exact image сохранена, обходов допуска не добавлено. Прогноз блока до начала — 20–30 минут на сборку и фактическую проверку пары.
+
+- Закрыт обнаруженный перед свежим запуском конфликт root preparation и выбранного Kafka network profile: Translator local DB/API init допускает уже подготовленный Kafka SSL и проверяет обе собственные TLS identities, не выпуская их и не сбрасывая настройки. Production/удалённые SQL/telemetry guards и совместный UDS compute recipe сохраняются. Одиннадцать узких тестов прошли; этот Source successor не переобъявляет прежний commit/bundle исправленным.
+
 - Translator экспортирует штатные точные Kafka ACL отдельно для topic-admin и runtime: шесть собственных topics v1/v2, две объявленные consumer groups и idempotent producer. Для действующего operator `/v1/translate` дополнительно разрешена запись ровно двух request topics v2; запись v1, wildcard и runtime-admin права не добавлены. Экспорт чистый, без соединения с Kafka; пять узких проверок прошли.
 
 - На прежнем Python/Alpine добавлен отдельный generic certificate-delivery build target и первоначальный owner-volume preparer, использующие существующий binding/report/точные labels. Получатель проверяет реальный ключ/issuer/TLS purpose, полный публичный report и compute URI policy, если она объявлена; Kafka/SQL сохраняют собственный DN без HTTP policy. Приватный ключ и явно заданное peer-доверие сохраняются. 14 узких проверок подтверждают реальный local TLS и отказ scope-конфликтов; фактическая image/volume delivery проверяется Root отдельно. Translator получил две необязательные owner TLS-volume recipes без nested binds и opaque env/entrypoint overrides.

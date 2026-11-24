@@ -2,6 +2,8 @@
 
 ## Точные Kafka-права перед запуском
 
+До повторного root init/build/up с Kafka `PROFILE=network` доставьте собственные две тройки CA/client certificate/key в runtime/admin каталоги, затем в Translator `.env` задайте `KAFKA_SECURITY_PROTOCOL=SSL`, действительный bootstrap endpoint и basename всех шести `KAFKA_*_FILE` (без `NONE` и абсолютных filename). Используются уже существующие `KAFKA_SECRET_ROOT` и `KAFKA_ADMIN_SECRET_ROOT`; содержимое не генерируется и не заменяется. Локальная DB/API-подготовка проверяет эти PEM/ключ/clientAuth/цепочку и сохраняет env/байты. Проверка не соединяется с broker и не подтверждает его hostname или ACL: их доказывает штатный запуск. Удалённая SQL, непустая TLS-телеметрия и production не становятся локальным профилем из-за выбора Kafka SSL.
+
 В профиле Kafka с `StandardAuthorizer` и запретом доступа по умолчанию сначала запустите только брокер в той же инфраструктурной композиции, примените права и затем запускайте topic-provisioner, consumers и outbox. Runtime и topic-admin используют разные собственные сертификаты и principals; broker key не заимствуется. При совместном полном запуске первая стадия — `python bootstrap.py up --capability kafka --no-build` из корня инфраструктуры, последующая — `python bootstrap.py up --full-runtime --no-build`; координатор и том брокера совпадают.
 
 Из каталога Translator экспортируйте декларацию, передав настоящие DN собственных сертификатов и имена двух групп из своей конфигурации:

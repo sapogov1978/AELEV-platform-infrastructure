@@ -1,5 +1,7 @@
 # Kafka — руководство пользователя
 
+`AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT` относится только к native Kafka ACL CLI: пустое значение допускается, пока эта отдельная операция не выбрана, а настроенный каталог оператор доставляет заранее. Root init не создаёт его как HTTP/OIDC output и не добавляет туда `identity-ca.crt`; Kafka operator использует собственное broker mTLS-доверие. Его явные `OPERATOR_UID`/`OPERATOR_GID` не заменяются HTTP provision UID/secret GID.
+
 ## Структура поставки
 
 ```text

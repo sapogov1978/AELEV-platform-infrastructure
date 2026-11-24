@@ -231,8 +231,8 @@ def _network_configuration(configuration: dict[str, Any], role: str) -> dict[str
     mounts = service.get("volumes", [])
     volume_delivery = any(
         isinstance(mount, dict)
-        and mount.get("target") == "/run/secrets/compute-provider"
-        and mount.get("type") == "volume"
+        and cast(dict[str, Any], mount).get("target") == "/run/secrets/compute-provider"
+        and cast(dict[str, Any], mount).get("type") == "volume"
         for mount in mounts
     )
     expected = {
@@ -387,6 +387,81 @@ def _network_owner(
             raise RuntimeError("TRANSLATOR_COMPUTE_OWNER_HANDOFF_REQUIRED")
 
 
+def _exact_local_image(
+    docker: str, endpoint: str, reference: str, service: str
+) -> bool:
+    if not PINNED_IMAGE.fullmatch(reference):
+        raise RuntimeError("TRANSLATOR_COMPUTE_PINNED_IMAGE_REQUIRED")
+    try:
+        raw = _execute(
+            [
+                docker,
+                "--host",
+                endpoint,
+                "image",
+                "inspect",
+                "--format",
+                "{{json .}}",
+                reference,
+            ],
+            capture=True,
+        )
+    except subprocess.CalledProcessError as error:
+        # Only a confirmed absent image permits the ordinary exact-reference pull.
+        # Daemon/permission failures must not be mistaken for an absent artifact.
+        if (
+            error.returncode == 1
+            and isinstance(error.stderr, str)
+            and error.stderr.strip().endswith("No such image: " + reference)
+        ):
+            return False
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_INSPECTION_FAILED") from None
+    image: object = json.loads(raw)
+    expected = {
+        "translation-provider": {
+            "org.opencontainers.image.source": "https://github.com/sapogov1978/AELEV-translation-provider",
+            "io.aelev.translation-provider.contract": "opaque-v1",
+        },
+        "translator-worker": {
+            "org.opencontainers.image.source": "https://github.com/sapogov1978/AELEV-platform-infrastructure",
+            "io.aelev.translator.role": "opaque-provider-worker",
+        },
+    }
+    if not isinstance(image, dict) or service not in expected:
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    value = cast(dict[str, Any], image)
+    config_value: object = value.get("Config")
+    if not isinstance(config_value, dict):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    config = cast(dict[str, Any], config_value)
+    labels_value: object = config.get("Labels")
+    if not isinstance(labels_value, dict):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    labels = cast(dict[str, Any], labels_value)
+    digests: object = value.get("RepoDigests")
+    if (
+        re.fullmatch(r"sha256:[0-9a-f]{64}", str(value.get("Id", ""))) is None
+        or not isinstance(digests, list)
+        or reference not in cast(list[object], digests)
+        or value.get("Os") != "linux"
+        or config.get("User") != "10001:10001"
+        or any(labels.get(key) != desired for key, desired in expected[service].items())
+    ):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    return True
+
+
+def _prepare_images(
+    docker: str, endpoint: str, command: list[str], configuration: dict[str, Any]
+) -> None:
+    for service, row in configuration["services"].items():
+        reference = str(row["image"])
+        if not _exact_local_image(docker, endpoint, reference, service):
+            _execute(command + ["pull", service])
+            if not _exact_local_image(docker, endpoint, reference, service):
+                raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_NOT_INSTALLED")
+
+
 def run(
     action: str,
     env_file: Path,
@@ -402,7 +477,7 @@ def run(
     if role != "bundle" and action in {"start", "stop"}:
         _network_owner(docker, endpoint, command, configuration, action)
     if action == "prepare":
-        _execute(command + ["pull"])
+        _prepare_images(docker, endpoint, command, configuration)
     elif action == "start":
         _execute(command + ["up", "--detach", "--wait", "--wait-timeout", str(timeout)])
     elif action == "status":

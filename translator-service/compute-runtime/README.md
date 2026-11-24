@@ -12,6 +12,8 @@ Worker получает собственную PEM delivery, public identity pol
 
 На узле provider выполните:
 
+`prepare` сначала проверяет точный объявленный RepoDigest на том же локальном daemon. Уже установленный Linux-образ с UID/GID10001, прежними owner source/role labels и этим точным RepoDigest используется без обращения к registry. Только подтверждённое отсутствие запускает обычный `pull` соответствующей службы, после которого повторяется та же проверка. Несовпадение digest/labels/User или ошибка daemon не принимаются за отсутствие и закрыто останавливают подготовку. Tag или bare image ID не заменяют закреплённый reference; новая локальная квалификация не наследует подпись/production admission старого выпуска.
+
 ```sh
 sh compute-runtime/bootstrap.sh doctor --role provider --env-file /operator/provider.env
 sh compute-runtime/bootstrap.sh prepare --role provider --env-file /operator/provider.env

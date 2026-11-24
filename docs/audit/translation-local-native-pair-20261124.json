@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "scope": "local native ARM64 transport qualification",
+  "production_admission": false,
+  "signed_image_admission": false,
+  "other_architectures_verified": false,
+  "live_quality_verified": false,
+  "openai_access_verified": false,
+  "provider_source_commit": "3379a1f398ce1c4690cbb58191e2c251ac63bb90",
+  "worker_runtime_source_commit": "fafa824ae27592dd6a9bbddb58559450e7c98c2d",
+  "worker_critical_runtime_inputs_sha256": "127f3fb32c28d37efb2b88fc357cd0e6aa0e689c31d8ecc7d35e3ec6fa9889f1",
+  "worker_critical_runtime_input_count": 33,
+  "images": [
+    {
+      "id": "sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744",
+      "repo_digests": [
+        "aelev-translation-provider@sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744"
+      ],
+      "architecture": "arm64",
+      "tag": "aelev-translation-provider:owner-pki-local",
+      "selected_reference": "aelev-translation-provider@sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744"
+    },
+    {
+      "id": "sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670",
+      "repo_digests": [
+        "aelev-translator-worker@sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670"
+      ],
+      "architecture": "arm64",
+      "tag": "aelev-translator-worker:owner-pki-local",
+      "selected_reference": "aelev-translator-worker@sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670"
+    }
+  ],
+  "pair_probe": {
+    "cleanup_preserved": true,
+    "inference_requested": false,
+    "provider_health": "healthy",
+    "provider_image": "aelev-translation-provider@sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744",
+    "provider_network": "none",
+    "schema_version": 1,
+    "status": "PASS",
+    "worker_image": "aelev-translator-worker@sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670",
+    "worker_uds_probe": "PASS"
+  },
+  "pair_probe_file_sha256": "2f90b0fce942e6e461868f2b6fa605a9a6e22b433b863ca935141787220d51a8",
+  "limits": "Local ARM64 UDS and two-network mTLS transport/foreign-URI refusal verified. Inference, physical multiple hosts, signatures, other architectures and production admission remain pending.",
+  "network_mtls_probe": {
+    "cleanup_preserved": true,
+    "distinct_networks": true,
+    "first_mount_nonroot": "PASS",
+    "foreign_valid_client_rejected": true,
+    "images_are_release_refs": true,
+    "inference_requested": false,
+    "physical_multihost_proven": false,
+    "provider_health": "healthy",
+    "provider_image": "aelev-translation-provider@sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744",
+    "provider_worker_shared_volume": false,
+    "published_endpoint_used": true,
+    "release_admitted": false,
+    "schema_version": 1,
+    "status": "PASS",
+    "test_pki": true,
+    "worker_image": "aelev-translator-worker@sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670",
+    "worker_mtls_probe": "PASS"
+  },
+  "network_mtls_probe_file_sha256": "e7a7d65c4607aefa942a8eaab891094784256d535dfcdaad120779a3d61e0419"
+}

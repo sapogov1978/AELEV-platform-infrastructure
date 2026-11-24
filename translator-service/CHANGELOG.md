@@ -1,5 +1,9 @@
 # Изменения translator-service
 
+- 2026-11-24: station prepare сохраняет уже установленный точный локальный RepoDigest с собственными source/role labels, Linux/User10001. Только отсутствие вызывает pull выбранной службы с повторной проверкой; ошибки daemon и чужие metadata не маскируются загрузкой. 26 station tests прошли, без новых флагов, изменения runtime или переноса старого release admission на локальный кандидат.
+
+- 2026-11-24: локальный root initializer принимает уже доставленные отдельные runtime/admin Kafka SSL identities и проверяет PEM, ключ/leaf, clientAuth/issuer и закрытый режим до создания локального пароля. Env/PEM, SQL/API/UDS-профиль и ACL не переписываются; прежний PLAINTEXT сохраняется только local. Одиннадцать узких тестов, включая реальную TLS-криптографию и отказы частичного/чужого материала, прошли.
+
 - 2026-11-24: добавлен чистый экспорт точных native Kafka ACL для собственных шести topics и двух реальных consumer groups, с отдельной topic-admin identity. Права выдаются на default-deny broker до запуска topic-provisioner, consumers и outbox; экспорт не выполняет сетевых действий или RESUME.
 
 - 2026-11-14: в самостоятельных network templates закреплены квалифицированный main worker 03191fa и выпущенный provider 9d1929b. Новые слои main worker проверены повторно; результаты кандидата не перенесены автоматически. Полный installation workflow, canonical queue/quality и production site admission остаются отдельными gates.

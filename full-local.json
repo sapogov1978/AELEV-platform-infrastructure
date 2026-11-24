@@ -155,10 +155,10 @@
       "env_file": "translator-service/.env",
       "variable": "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_IMAGE",
       "source_repository": "https://github.com/sapogov1978/AELEV-translation-provider",
-      "release_workflow": "release-provider-image",
-      "release_run": "https://github.com/sapogov1978/AELEV-translation-provider/actions/runs/42925405066",
-      "admitted_reference": "ghcr.io/sapogov1978/aelev-translation-provider@sha256:97d7604113008b93781061a0bbba2404bcd7769b864e3ade268b71a483e4f70a",
-      "purpose": "Immutable opaque translation provider verified over the private UDS contract."
+      "release_workflow": "local-native-qualification",
+      "release_run": "docs/audit/translation-local-native-pair-20261124.json",
+      "admitted_reference": "aelev-translation-provider@sha256:95024947c7b35f8b58f835d58b2e2bad699e5c9158a4ef086ce22e5ba5b80744",
+      "purpose": "Local ARM64 candidate: actual UDS and two-network mTLS/foreign-URI transport verified without inference; signatures, live quality and production admission pending."
     },
     {
       "id": "translator-worker-image",
@@ -166,10 +166,10 @@
       "env_file": "translator-service/.env",
       "variable": "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_IMAGE",
       "source_repository": "https://github.com/sapogov1978/AELEV-platform-infrastructure",
-      "release_workflow": "release-translator-worker-image",
-      "release_run": "https://github.com/sapogov1978/AELEV-platform-infrastructure/actions/runs/42615706844",
-      "admitted_reference": "ghcr.io/sapogov1978/aelev-platform-infrastructure-translator-worker@sha256:d68d70243a6746cbe9dbdd537b2d773f701c9cd44daabbeac78d88a0e6fa98a5",
-      "purpose": "Provider-neutral Translator worker paired with the opaque provider over UDS."
+      "release_workflow": "local-native-qualification",
+      "release_run": "docs/audit/translation-local-native-pair-20261124.json",
+      "admitted_reference": "aelev-translator-worker@sha256:76b90ecee262cb5981be8643876a6d5679e6e7d58592363b6b0c785edfb73670",
+      "purpose": "Local ARM64 candidate: actual UDS and two-network mTLS/foreign-URI transport verified without inference; signatures, live quality and production admission pending."
     },
     {
       "id": "observability-delivery-image",

@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795521478.74807,
-    "seen": 1795521486.1948118,
-    "ast_hash": "d1ba60b712cff6c77a65431391c69d7f",
+    "mtime": 1795523354.4964244,
+    "seen": 1795523376.6773329,
+    "ast_hash": "3b4f4a31f854f0ae13b3e98d966a5ce5",
     "semantic_hash": ""
   },
   "CONVENTIONS.md": {
@@ -2316,9 +2316,9 @@
     "semantic_hash": ""
   },
   "translator-service/compute-runtime/station.py": {
-    "mtime": 1795519917.7411015,
-    "seen": 1795521293.3685,
-    "ast_hash": "4df778151732245372e25d87df40a556",
+    "mtime": 1795523044.4976783,
+    "seen": 1795523086.1310809,
+    "ast_hash": "8fbd5092e4bbd7e2b555a6b0408a5412",
     "semantic_hash": ""
   },
   "translator-service/contracts/translation-v1.json": {
@@ -2658,9 +2658,9 @@
     "semantic_hash": ""
   },
   "translator-service/test/test_compute_station.py": {
-    "mtime": 1795519917.740903,
-    "seen": 1795521293.369206,
-    "ast_hash": "f1d65db7c770bee8b7369cfb54b92c50",
+    "mtime": 1795523044.4980338,
+    "seen": 1795523086.131805,
+    "ast_hash": "9ac57e0772998c300c4a977cb6543d62",
     "semantic_hash": ""
   },
   "translator-service/test/test_configuration.py": {
@@ -2778,9 +2778,9 @@
     "semantic_hash": ""
   },
   "kafka/CHANGELOG.md": {
-    "mtime": 1795519192.2949665,
-    "seen": 1795521293.371687,
-    "ast_hash": "c36b444b716fc45620d69a58110a23e2",
+    "mtime": 1795523368.5468545,
+    "seen": 1795523376.679654,
+    "ast_hash": "1dfd491ffb74890cb5fce5806f2cbe23",
     "semantic_hash": ""
   },
   "kafka/README.md": {
@@ -2790,9 +2790,9 @@
     "semantic_hash": ""
   },
   "kafka/SPEC.md": {
-    "mtime": 1795519192.197174,
-    "seen": 1795521293.3716888,
-    "ast_hash": "17b6830374db9e560731f7d8d742b338",
+    "mtime": 1795523368.546078,
+    "seen": 1795523376.6796741,
+    "ast_hash": "45e0e6f2e850a7d8d3fc9c163327a790",
     "semantic_hash": ""
   },
   "kafka/TASKS.md": {
@@ -2802,9 +2802,9 @@
     "semantic_hash": ""
   },
   "kafka/USER_MANUAL.md": {
-    "mtime": 1795519941.9474845,
-    "seen": 1795521293.3716989,
-    "ast_hash": "0e5ab98ab51cae79b157b3ac1172714f",
+    "mtime": 1795523354.4959517,
+    "seen": 1795523376.679685,
+    "ast_hash": "87aef0494e0ae3fed602462c11cb6811",
     "semantic_hash": ""
   },
   "kafka/test/native-health-result-20261021.md": {
@@ -4170,9 +4170,9 @@
     "semantic_hash": ""
   },
   "translator-service/CHANGELOG.md": {
-    "mtime": 1795521347.9494836,
-    "seen": 1795521486.199615,
-    "ast_hash": "98a580d7fac48d9fe7d47814dd6e5c93",
+    "mtime": 1795523078.2128222,
+    "seen": 1795523086.1368551,
+    "ast_hash": "553982fc972c9f045bdd7531011d5581",
     "semantic_hash": ""
   },
   "translator-service/ENDPOINTS.md": {
@@ -4182,15 +4182,15 @@
     "semantic_hash": ""
   },
   "translator-service/README.md": {
-    "mtime": 1795521429.998866,
-    "seen": 1795521486.1996338,
-    "ast_hash": "68fabfbb5aef06b06bb46f55d42b4bff",
+    "mtime": 1795522736.5528762,
+    "seen": 1795523086.136875,
+    "ast_hash": "7e24667d5ffcef7e9cf173beb91d6f67",
     "semantic_hash": ""
   },
   "translator-service/SPEC.md": {
-    "mtime": 1795521456.1693203,
-    "seen": 1795521486.1996338,
-    "ast_hash": "ef4d1e28bbea54b42d07c844aeef0de2",
+    "mtime": 1795523078.2123659,
+    "seen": 1795523086.136876,
+    "ast_hash": "97fbbcde60e6fedf63aca3c15b9220e2",
     "semantic_hash": ""
   },
   "translator-service/TASKS.md": {
@@ -4200,15 +4200,15 @@
     "semantic_hash": ""
   },
   "translator-service/USER_MANUAL.md": {
-    "mtime": 1795521560.2347522,
-    "seen": 1795521630.148447,
-    "ast_hash": "8e897bc3544e4847ffa174e3f3617907",
+    "mtime": 1795522204.5254078,
+    "seen": 1795522265.57168,
+    "ast_hash": "83b44dabfb47f48057b2b88606fc7953",
     "semantic_hash": ""
   },
   "translator-service/compute-runtime/README.md": {
-    "mtime": 1795519941.8268073,
-    "seen": 1795521293.374253,
-    "ast_hash": "2d2c933837e65e44c4080eecb0866466",
+    "mtime": 1795523078.2119408,
+    "seen": 1795523086.136896,
+    "ast_hash": "88fd727572038fd8ac10f833cceb5ace",
     "semantic_hash": ""
   },
   "translator-service/test/bounded-recovery-result-20261022.md": {
@@ -5640,9 +5640,9 @@
     "semantic_hash": ""
   },
   "full-local.json": {
-    "mtime": 1795519004.5142968,
-    "seen": 1795521293.364456,
-    "ast_hash": "9e17c22adb50f932653b2f7453a3a8a2",
+    "mtime": 1795523147.5816247,
+    "seen": 1795523376.672265,
+    "ast_hash": "bb0f26e08ebec99fc32d313544e6a9f8",
     "semantic_hash": ""
   },
   "test_infrastructure/clean_room.py": {
@@ -5652,15 +5652,15 @@
     "semantic_hash": ""
   },
   "tools/full_local.py": {
-    "mtime": 1795519225.7441883,
-    "seen": 1795521293.3681989,
-    "ast_hash": "ec00c4aa0debaee885efe64af040c4bc",
+    "mtime": 1795523289.2627587,
+    "seen": 1795523376.676119,
+    "ast_hash": "0d279273b3ca483a5925213b94c5ea80",
     "semantic_hash": ""
   },
   "tools/test_full_local.py": {
-    "mtime": 1795519225.7434828,
-    "seen": 1795521293.368306,
-    "ast_hash": "e8c6c116fee82eec272f414b5a8b91be",
+    "mtime": 1795523323.3724232,
+    "seen": 1795523376.676236,
+    "ast_hash": "7342b3e8d5de23f86157a2b2f722c944",
     "semantic_hash": ""
   },
   "docs/adr/00-INFRA-20261106-0015-clean-room-full-local-reproduction.md": {
@@ -5688,9 +5688,9 @@
     "semantic_hash": ""
   },
   "translator-service/prepare-local.py": {
-    "mtime": 1794082744.8644817,
-    "seen": 1794780468.6852858,
-    "ast_hash": "f206bff7fd5ec034f433cba7df95975f",
+    "mtime": 1795522104.3000085,
+    "seen": 1795522265.566099,
+    "ast_hash": "1ca66cea817ba96dfeae02a532db66dd",
     "semantic_hash": ""
   },
   "translator-service/src/translator_service/provider_healthcheck.py": {
@@ -5730,9 +5730,9 @@
     "semantic_hash": ""
   },
   "translator-service/test/test_prepare_local.py": {
-    "mtime": 1794082751.1209848,
-    "seen": 1794780468.6853278,
-    "ast_hash": "dadf78db8da6b3078d7bb76c1cb82d6c",
+    "mtime": 1795522136.5252328,
+    "seen": 1795522265.566825,
+    "ast_hash": "499be34552aa3ecc34629a35b3a9db29",
     "semantic_hash": ""
   },
   "postgresql/test/test_cluster_lifecycle_diagnostics.py": {
@@ -5970,9 +5970,9 @@
     "semantic_hash": ""
   },
   "deployment-catalog.json": {
-    "mtime": 1795521268.1402779,
-    "seen": 1795521293.364258,
-    "ast_hash": "1b99560203da00ef9261b2581c37f47b",
+    "mtime": 1795523148.0038767,
+    "seen": 1795523376.6720698,
+    "ast_hash": "cd17f56207dd4fab363676211c7e8492",
     "semantic_hash": ""
   },
   "docs/audit/spire-independent-source-20261114.json": {
@@ -6219,6 +6219,12 @@
     "mtime": 1795521456.2481246,
     "seen": 1795521486.194672,
     "ast_hash": "8700d54564dfff1e487a11190f3a7ca9",
+    "semantic_hash": ""
+  },
+  "docs/audit/translation-local-native-pair-20261124.json": {
+    "mtime": 1795523147.5808675,
+    "seen": 1795523376.672211,
+    "ast_hash": "aff611a671984283924ebb0f48df566d",
     "semantic_hash": ""
   },
   "platform-ui/package-lock.json": {
