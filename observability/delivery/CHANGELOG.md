@@ -1,5 +1,7 @@
 # История изменений
 
+- 2026-11-24: исправлен воспроизведённый schema1 CSR/resign отказ при перестановке неизменных SKI/AKI. Только candidate gate сравнивает все extension blocks без учёта порядка, сохраняя значения/criticality/unknown OID и отклоняя дубли. Durable проверка записывается в прежний intent до публикации; прерванная запись восстанавливается без повторной выдачи и без schema/approval migration. 37 реальных X.509/negative/replay проверок прошли, включая отказ отсутствующему/подменённому proof; рабочие PKI-файлы этим Source-изменением не тронуты.
+
 - 2026-11-14: main digest 7729a8f независимо прошёл подпись/source/SBOM/provenance, проверку upstream ELF bytes обеих архитектур, свежий raw CVE scan и 131 native tests на каждой CPU с неизменёнными runtime libraries. Scoped admission переносится на exact main artifact после этой сверки; произвольные конфигурации и production-площадка им не допускаются.
 
 - 2026-11-14: Sender переходит на согласованный Prometheus LTS 3.13.5 и patched Alpine 3.22 после проверки signed amd64/arm64 artifact. Native 131/131 на обеих архитектурах и runtime library hashes подтверждены; raw HIGH/UNKNOWN сохраняются с точными причинами неприменимости в объявленных profiles. Публикация из main, owner rollout и площадочный допуск остаются отдельными.

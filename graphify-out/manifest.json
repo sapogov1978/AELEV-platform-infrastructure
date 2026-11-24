@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795523354.4964244,
-    "seen": 1795523376.6773329,
-    "ast_hash": "3b4f4a31f854f0ae13b3e98d966a5ce5",
+    "mtime": 1795525467.4726384,
+    "seen": 1795525487.955395,
+    "ast_hash": "a1c829a7b00e788311ceda081d5963c2",
     "semantic_hash": ""
   },
   "CONVENTIONS.md": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "observability/delivery/renewal.py": {
-    "mtime": 1793839769.1312184,
-    "seen": 1794780468.685024,
-    "ast_hash": "51117a697d097a1a59f9eba245855946",
+    "mtime": 1795525421.9763799,
+    "seen": 1795525487.9509509,
+    "ast_hash": "7e21960d18b96fdbdc2ac644d194c15e",
     "semantic_hash": ""
   },
   "observability/delivery/status_publisher.py": {
@@ -774,9 +774,9 @@
     "semantic_hash": ""
   },
   "observability/delivery/test/test_renewal.py": {
-    "mtime": 1793282598.0,
-    "seen": 1794780468.685031,
-    "ast_hash": "e52c4a17f22c42217eea0e3e7466aa0f",
+    "mtime": 1795525360.062668,
+    "seen": 1795525487.951062,
+    "ast_hash": "ded727f8d805264120477554971878e3",
     "semantic_hash": ""
   },
   "observability/delivery/test/test_status_publisher.py": {
@@ -3108,21 +3108,21 @@
     "semantic_hash": ""
   },
   "observability/delivery/CHANGELOG.md": {
-    "mtime": 1794657754.661608,
-    "seen": 1794780468.685515,
-    "ast_hash": "58ba5f7e3b4051976ad971477937e0b0",
+    "mtime": 1795525467.4719589,
+    "seen": 1795525487.958426,
+    "ast_hash": "79616a6e129998e3d58f39da96035bb9",
     "semantic_hash": ""
   },
   "observability/delivery/README.md": {
-    "mtime": 1794657769.0971353,
-    "seen": 1794780468.685517,
-    "ast_hash": "811021fbac078bb65cd7351edd86a82a",
+    "mtime": 1795525467.4708195,
+    "seen": 1795525487.958438,
+    "ast_hash": "f7e2d5e236395fb8b518920b15fa1ada",
     "semantic_hash": ""
   },
   "observability/delivery/SPEC.md": {
-    "mtime": 1795521231.334551,
-    "seen": 1795521293.372287,
-    "ast_hash": "30970a0fb65c21ad7b0141bab42c1d62",
+    "mtime": 1795525480.2927682,
+    "seen": 1795525487.958438,
+    "ast_hash": "58e794b840093c63260d25d9a5b2cfbb",
     "semantic_hash": ""
   },
   "observability/delivery/TASKS.md": {
@@ -3132,9 +3132,9 @@
     "semantic_hash": ""
   },
   "observability/delivery/USER_MANUAL.md": {
-    "mtime": 1795517103.2122037,
-    "seen": 1795517120.7415402,
-    "ast_hash": "1e1e17fa9e2c808a4d8afc1c3bb70f96",
+    "mtime": 1795525467.4716475,
+    "seen": 1795525487.9584498,
+    "ast_hash": "858c81eb66b766783352c623d1b7ef3a",
     "semantic_hash": ""
   },
   "observability/delivery/test/counter-fix-result.md": {

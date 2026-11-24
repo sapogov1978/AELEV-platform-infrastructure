@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Iterator
+from typing import Any, Iterator, cast
 
 sys.dont_write_bytecode = True
 
@@ -313,7 +313,11 @@ def material(
         legacy_profile = "legacy-self-signed-ca-leaf"
     require(
         (initial_profile is not None and legacy_profile == initial_profile)
-        or (initial_profile is None and legacy_profile is None and b"CA:FALSE" in extensions),
+        or (
+            initial_profile is None
+            and legacy_profile is None
+            and b"CA:FALSE" in extensions
+        ),
         "TELEMETRY_RENEWAL_LEAF_REQUIRED",
     )
     profile_extensions = b"".join(
@@ -369,6 +373,69 @@ def same_scope(
         left["subject_sha256"] == right["subject_sha256"]
         and left[field] == right[field]
     )
+
+
+def extension_blocks(extensions: bytes) -> tuple[bytes, ...]:
+    """Retain every printed extension/value/criticality; reject duplicates."""
+    require(
+        0 < len(extensions) <= 1024 * 1024, "TELEMETRY_RENEWAL_EXTENSION_FORMAT_INVALID"
+    )
+    blocks: list[bytes] = []
+    names: set[bytes] = set()
+    for line in extensions.splitlines(keepends=True):
+        header = re.fullmatch(
+            rb" {12}([A-Za-z0-9][^:\r\n]*):[ \t]*(?:critical)?[ \t]*\r?\n", line
+        )
+        if header:
+            name = header.group(1)
+            require(name not in names, "TELEMETRY_RENEWAL_EXTENSION_FORMAT_INVALID")
+            names.add(name)
+            blocks.append(line)
+        else:
+            require(
+                bool(blocks)
+                and (line.startswith(b"                ") or not line.strip()),
+                "TELEMETRY_RENEWAL_EXTENSION_FORMAT_INVALID",
+            )
+            blocks[-1] += line
+    require(bool(blocks), "TELEMETRY_RENEWAL_EXTENSION_FORMAT_INVALID")
+    return tuple(sorted(blocks))
+
+
+def candidate_same_scope(
+    config: dict[str, Any],
+    original: Path,
+    candidate: Path,
+    current: dict[str, Any],
+    fresh: dict[str, Any],
+) -> bool:
+    """Only candidate publication may disregard extension sequence order."""
+    if config["schema_version"] != 1:
+        return same_scope(config, current, fresh)
+    if current["subject_sha256"] != fresh["subject_sha256"]:
+        return False
+    blocks = []
+    for path in (original, candidate):
+        text = openssl(config, "x509", "-in", str(path), "-noout", "-text")
+        marker = b"        X509v3 extensions:\n"
+        require(text.count(marker) == 1, "TELEMETRY_RENEWAL_EXTENSION_FORMAT_INVALID")
+        extensions = text.split(marker, 1)[1].split(b"    Signature Algorithm:", 1)[0]
+        blocks.append(extension_blocks(extensions))
+    return blocks[0] == blocks[1]
+
+
+def scope_verification(
+    item: dict[str, Any], intent: dict[str, Any], fresh: dict[str, Any]
+) -> dict[str, str]:
+    """Bind a validated publication to its exact existing WAL baseline."""
+    return {
+        "baseline_certificate_sha256": item["certificate_sha256"],
+        "baseline_extensions_sha256": item["extensions_sha256"],
+        "subject_sha256": item["subject_sha256"],
+        "bound_sha256": sha(json.dumps(item["bound"], sort_keys=True).encode()),
+        "candidate_sha256": intent["candidate_sha256"],
+        "candidate_extensions_sha256": fresh["extensions_sha256"],
+    }
 
 
 def persist(root: Path, state: dict[str, Any]) -> None:
@@ -450,7 +517,9 @@ def publish(
                     raw = Path(entry["certificate"]).read_bytes()
                     issuer = Path(entry["issuer_certificate"]).read_bytes()
                     if "previous_issuer_certificate" in entry:
-                        previous = Path(entry["previous_issuer_certificate"]).read_bytes()
+                        previous = Path(
+                            entry["previous_issuer_certificate"]
+                        ).read_bytes()
                         if previous != issuer:
                             issuer = previous + issuer
                     require(
@@ -575,6 +644,7 @@ def check(root: Path, *, max_age: int = 180) -> dict[str, Any]:
                 and type(item.get("ca_expires_at")) in (int, float),
                 "TELEMETRY_RENEWAL_RECEIPT_NOT_READY",
             )
+            item = cast(dict[str, Any], item)
             expires.extend(
                 [float(item["certificate_expires_at"]), float(item["ca_expires_at"])]
             )
@@ -799,6 +869,22 @@ def rotate(
             else None
         ),
     )
+    intent = item.get("intent")
+    if intent:
+        require(
+            isinstance(intent, dict)
+            and set(intent)
+            in (
+                {"candidate", "candidate_sha256"},
+                {"candidate", "candidate_sha256", "scope_verification"},
+            )
+            and ("scope_verification" not in intent or config["schema_version"] == 1)
+            and re.fullmatch(
+                r"\.telemetry-renewal-[a-f0-9]{32}\.crt", intent["candidate"]
+            )
+            is not None,
+            "TELEMETRY_RENEWAL_INTENT_INVALID",
+        )
     if (
         config["schema_version"] in {2, 4}
         and item.get("previous_issuer_active") is True
@@ -806,8 +892,23 @@ def rotate(
     ):
         item["profile_extensions_sha256"] = info["profile_extensions_sha256"]
         item["scope_extensions_sha256"] = info["scope_extensions_sha256"]
-    require(same_scope(config, info, item), "TELEMETRY_RENEWAL_SCOPE_CHANGED")
-    intent = item.get("intent")
+    verified_publication = (
+        config["schema_version"] == 1
+        and bool(intent)
+        and info["sha256"] == intent["candidate_sha256"]
+        and info["subject_sha256"] == item["subject_sha256"]
+        and intent.get("scope_verification") == scope_verification(item, intent, info)
+    )
+    if (
+        intent
+        and "scope_verification" in intent
+        and info["sha256"] == intent["candidate_sha256"]
+    ):
+        require(verified_publication, "TELEMETRY_RENEWAL_INTENT_INVALID")
+    require(
+        same_scope(config, info, item) or verified_publication,
+        "TELEMETRY_RENEWAL_SCOPE_CHANGED",
+    )
     if intent and info["sha256"] == intent["candidate_sha256"]:
         item.update(
             certificate_sha256=info["sha256"],
@@ -836,14 +937,6 @@ def rotate(
                 str((DAYS + 1) * 86400),
             )
             if intent:
-                require(
-                    set(intent) == {"candidate", "candidate_sha256"}
-                    and re.fullmatch(
-                        r"\.telemetry-renewal-[a-f0-9]{32}\.crt", intent["candidate"]
-                    )
-                    is not None,
-                    "TELEMETRY_RENEWAL_INTENT_INVALID",
-                )
                 candidate = certificate.parent / intent["candidate"]
             else:
                 candidate = certificate.parent / (
@@ -928,7 +1021,29 @@ def rotate(
                 and sha(certificate.read_bytes()) == item["certificate_sha256"],
                 "TELEMETRY_RENEWAL_CANDIDATE_CHANGED",
             )
-            require(same_scope(config, fresh, item), "TELEMETRY_RENEWAL_SCOPE_CHANGED")
+            require(
+                candidate_same_scope(config, certificate, candidate, info, fresh),
+                "TELEMETRY_RENEWAL_SCOPE_CHANGED",
+            )
+            require(
+                sha(certificate.read_bytes()) == item["certificate_sha256"]
+                and sha(candidate.read_bytes()) == item["intent"]["candidate_sha256"],
+                "TELEMETRY_RENEWAL_CANDIDATE_CHANGED",
+            )
+            if config["schema_version"] == 1:
+                verification = scope_verification(item, item["intent"], fresh)
+                require(
+                    "scope_verification" not in item["intent"]
+                    or item["intent"]["scope_verification"] == verification,
+                    "TELEMETRY_RENEWAL_INTENT_INVALID",
+                )
+                item["intent"]["scope_verification"] = verification
+                persist(root, state)
+            require(
+                sha(certificate.read_bytes()) == item["certificate_sha256"]
+                and sha(candidate.read_bytes()) == item["intent"]["candidate_sha256"],
+                "TELEMETRY_RENEWAL_CANDIDATE_CHANGED",
+            )
             atomic(
                 certificate,
                 candidate.read_bytes(),
@@ -1009,8 +1124,9 @@ def export_issuers(root: Path, consumer_owner: str) -> dict[str, Any]:
         for entry in config["certificates"]:
             item = state["certificates"][entry["id"]]
             require(not item.get("intent"), "TELEMETRY_RENEWAL_EXPORT_UNCONFIRMED")
-            authority, certificate = Path(entry["issuer_certificate"]), Path(
-                entry["certificate"]
+            authority, certificate = (
+                Path(entry["issuer_certificate"]),
+                Path(entry["certificate"]),
             )
             regular(authority)
             regular(certificate)
@@ -1185,7 +1301,11 @@ def main() -> None:
         )
         if args.action == "enroll":
             require(args.input is not None, "TELEMETRY_RENEWAL_INPUT_REQUIRED")
-            enroll(args.state, read(args.input), allow_expired=args.allow_expired)
+            enroll(
+                args.state,
+                read(cast(Path, args.input)),
+                allow_expired=args.allow_expired,
+            )
             result: dict[str, Any] = {"code": "TELEMETRY_RENEWAL_APPROVED"}
         elif args.action == "bind-delivery":
             require(
@@ -1196,7 +1316,9 @@ def main() -> None:
                 "TELEMETRY_RENEWAL_INPUT_REQUIRED",
             )
             bind_delivery(
-                args.state, read(args.input), expected_helper=args.expected_helper
+                args.state,
+                read(cast(Path, args.input)),
+                expected_helper=args.expected_helper,
             )
             result = {"code": "TELEMETRY_RENEWAL_DELIVERY_BOUND"}
         elif args.action == "once":
@@ -1212,7 +1334,7 @@ def main() -> None:
                 and not args.allow_expired,
                 "TELEMETRY_RENEWAL_EXPORT_SCOPE_INVALID",
             )
-            result = export_issuers(args.state, args.consumer_owner)
+            result = export_issuers(args.state, cast(str, args.consumer_owner))
         elif args.action == "check":
             require(
                 args.input is None

@@ -2,6 +2,8 @@
 
 ## 2026-11-24 — Владельческая mTLS без SPIRE
 
+- На реальном fresh owner renewal воспроизведён и устранён ложный schema1 scope change: CSR/resign менял только порядок SKI/AKI. Candidate gate сохраняет все extension blocks/values/criticality, отказывает дублям; baseline/subject/key/issuer/bound/SHA fences остаются. Проверенный prospective proof дополняет существующий intent перед atomic effect и разрешает только точное собственное post-publication recovery без повторной выдачи. RED→GREEN и 37 узких X.509/negative/replay проверок; state/approval/отчёт не мигрируются, активные PKI вручную не менялись.
+
 - Исправлен обнаруженный реальным fresh init конфликт optional Kafka ACL operator: ровно его native SECRET_ROOT исключён из подготовки HTTP/OIDC output и IdP trust. Пустой root и готовые native inputs/UID/GID сохраняются; действующие HTTP guards и create-only trust не меняются. Три filesystem-регрессии и полный узкий full_local набор (21 тест) прошли без Docker.
 
 - Штатный Translator station prepare теперь сохраняет проверенные точные локальные артефакты без безусловного registry pull: обязательны реальный RepoDigest, прежние source/role labels, Linux и UID/GID10001. Отсутствующий образ скачивается адресно и проверяется заново; ошибочные metadata/daemon закрыто отклоняются. 26 узких station tests прошли; это не новый admission flag и не перенос production claims.
