@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,7 @@ def prepared_owner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> PreparedO
     env["AELEV_INFRASTRUCTURE_TRANSLATOR_SECRET_GID"] = str(os.getgid())
     env["AELEV_INFRASTRUCTURE_TRANSLATOR_KAFKA_SECURITY_PROTOCOL"] = "SSL"
     issuer = Authority(tmp_path.resolve() / "issuer")
+    server_trust = Authority(tmp_path.resolve() / "broker-issuer")
     for admin in (False, True):
         label = "ADMIN_" if admin else ""
         directory = (
@@ -50,7 +53,7 @@ def prepared_owner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> PreparedO
         directory.mkdir(parents=True)
         leaf, key = issuer.leaf([])
         for name, raw in (
-            ("ca.crt", issuer.cert.read_bytes()),
+            ("ca.crt", server_trust.cert.read_bytes()),
             ("client.crt", leaf.read_bytes()),
             ("client.key", key.read_bytes()),
         ):
@@ -95,7 +98,10 @@ def write_environment(root: Path, env: dict[str, str]) -> None:
 def test_prepared_ssl_kafka_survives_full_local_preparation_and_repeat(
     prepared_owner: PreparedOwner,
 ) -> None:
-    root, env, _ = prepared_owner
+    root, env, issuer = prepared_owner
+    assert (
+        root / "secrets/kafka-runtime/ca.crt"
+    ).read_bytes() != issuer.cert.read_bytes()
     write_environment(root, env)
     paths = [
         root / ".env",
@@ -133,8 +139,14 @@ def test_default_plaintext_remains_local_and_needs_no_kafka_pem(
     "conflict",
     [
         "missing-admin",
-        "foreign-ca",
+        "malformed-server-ca",
+        "nonca-server-trust",
         "wrong-key",
+        "wrong-purpose",
+        "missing-client-auth",
+        "expired",
+        "future",
+        "ca-leaf",
         "absolute-filename",
         "open-key",
         "production",
@@ -149,11 +161,65 @@ def test_bad_prepared_kafka_or_nonlocal_profile_refuses_before_local_secret_crea
     runtime = root / "secrets/kafka-runtime"
     if conflict == "missing-admin":
         (root / "secrets/kafka-admin/client.crt").unlink()
-    elif conflict == "foreign-ca":
-        foreign = Authority(root.parent / "foreign-issuer")
-        (runtime / "ca.crt").write_bytes(foreign.cert.read_bytes())
+    elif conflict == "malformed-server-ca":
+        (runtime / "ca.crt").write_bytes(b"not-a-certificate\n")
+    elif conflict == "nonca-server-trust":
+        (runtime / "ca.crt").write_bytes((runtime / "client.crt").read_bytes())
     elif conflict == "wrong-key":
         _, key = issuer.leaf([])
+        (runtime / "client.key").write_bytes(key.read_bytes())
+    elif conflict in {
+        "wrong-purpose",
+        "missing-client-auth",
+        "expired",
+        "future",
+        "ca-leaf",
+    }:
+        leaf, key = issuer.leaf(
+            [], expired=conflict == "expired", is_ca=conflict == "ca-leaf"
+        )
+        if conflict in {"wrong-purpose", "missing-client-auth", "future"}:
+            configuration = leaf.with_suffix(".cnf")
+            if conflict == "wrong-purpose":
+                configuration.write_text(
+                    configuration.read_text().replace(
+                        "extendedKeyUsage=serverAuth,clientAuth",
+                        "extendedKeyUsage=serverAuth",
+                    )
+                )
+            elif conflict == "missing-client-auth":
+                configuration.write_text(
+                    configuration.read_text().replace(
+                        "extendedKeyUsage=serverAuth,clientAuth\n", ""
+                    )
+                )
+            now = datetime.now(UTC)
+            before = (
+                now + timedelta(hours=1)
+                if conflict == "future"
+                else now - timedelta(minutes=10)
+            )
+            subprocess.run(
+                [
+                    "openssl",
+                    "ca",
+                    "-batch",
+                    "-notext",
+                    "-config",
+                    str(configuration),
+                    "-in",
+                    str(leaf.with_suffix(".csr")),
+                    "-out",
+                    str(leaf),
+                    "-startdate",
+                    before.strftime("%y%m%d%H%M%SZ"),
+                    "-enddate",
+                    (now + timedelta(days=90)).strftime("%y%m%d%H%M%SZ"),
+                ],
+                capture_output=True,
+                check=True,
+            )
+        (runtime / "client.crt").write_bytes(leaf.read_bytes())
         (runtime / "client.key").write_bytes(key.read_bytes())
     elif conflict == "absolute-filename":
         env["AELEV_INFRASTRUCTURE_TRANSLATOR_KAFKA_CA_FILE"] = str(runtime / "ca.crt")

@@ -1,5 +1,7 @@
 # Изменения translator-service
 
+- 2026-11-24: исправлен обнаруженный fresh init direction error: Kafka server trust больше не используется как issuer собственного client leaf. Сохраняются проверка server CA, key/leaf pair, явного clientAuth/non-CA, срока и закрытых прав; issuer/chain проверяют owner lifecycle и broker. RED→GREEN на двух разных CA, malformed trust/key/purpose/time negatives; 17 узких preparation tests прошли, без изменения runtime trust или выдачи новых credentials.
+
 - 2026-11-24: station prepare сохраняет уже установленный точный локальный RepoDigest с собственными source/role labels, Linux/User10001. Только отсутствие вызывает pull выбранной службы с повторной проверкой; ошибки daemon и чужие metadata не маскируются загрузкой. 26 station tests прошли, без новых флагов, изменения runtime или переноса старого release admission на локальный кандидат.
 
 - 2026-11-24: локальный root initializer принимает уже доставленные отдельные runtime/admin Kafka SSL identities и проверяет PEM, ключ/leaf, clientAuth/issuer и закрытый режим до создания локального пароля. Env/PEM, SQL/API/UDS-профиль и ACL не переписываются; прежний PLAINTEXT сохраняется только local. Одиннадцать узких тестов, включая реальную TLS-криптографию и отказы частичного/чужого материала, прошли.

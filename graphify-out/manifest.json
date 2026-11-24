@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795525467.4726384,
-    "seen": 1795525487.955395,
-    "ast_hash": "a1c829a7b00e788311ceda081d5963c2",
+    "mtime": 1795526271.7933512,
+    "seen": 1795526281.489239,
+    "ast_hash": "e53c0f955809273f8e931cf33668eca8",
     "semantic_hash": ""
   },
   "CONVENTIONS.md": {
@@ -4170,9 +4170,9 @@
     "semantic_hash": ""
   },
   "translator-service/CHANGELOG.md": {
-    "mtime": 1795523078.2128222,
-    "seen": 1795523086.1368551,
-    "ast_hash": "553982fc972c9f045bdd7531011d5581",
+    "mtime": 1795526271.792013,
+    "seen": 1795526281.49419,
+    "ast_hash": "a6e3d1fb912dec38f143d7ebaa39b6ac",
     "semantic_hash": ""
   },
   "translator-service/ENDPOINTS.md": {
@@ -4182,15 +4182,15 @@
     "semantic_hash": ""
   },
   "translator-service/README.md": {
-    "mtime": 1795522736.5528762,
-    "seen": 1795523086.136875,
-    "ast_hash": "7e24667d5ffcef7e9cf173beb91d6f67",
+    "mtime": 1795526166.4582748,
+    "seen": 1795526281.494211,
+    "ast_hash": "c0c87a04d895b9bf39f559029dcefe51",
     "semantic_hash": ""
   },
   "translator-service/SPEC.md": {
-    "mtime": 1795523078.2123659,
-    "seen": 1795523086.136876,
-    "ast_hash": "97fbbcde60e6fedf63aca3c15b9220e2",
+    "mtime": 1795526166.4587138,
+    "seen": 1795526281.494211,
+    "ast_hash": "b50f69fcdc026a8473c66ec2099ce389",
     "semantic_hash": ""
   },
   "translator-service/TASKS.md": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "translator-service/USER_MANUAL.md": {
-    "mtime": 1795522204.5254078,
-    "seen": 1795522265.57168,
-    "ast_hash": "83b44dabfb47f48057b2b88606fc7953",
+    "mtime": 1795526166.45917,
+    "seen": 1795526281.4942222,
+    "ast_hash": "ecc9a68e3690de830fe7e6a81d2d5a74",
     "semantic_hash": ""
   },
   "translator-service/compute-runtime/README.md": {
@@ -5688,9 +5688,9 @@
     "semantic_hash": ""
   },
   "translator-service/prepare-local.py": {
-    "mtime": 1795522104.3000085,
-    "seen": 1795522265.566099,
-    "ast_hash": "1ca66cea817ba96dfeae02a532db66dd",
+    "mtime": 1795526271.7913787,
+    "seen": 1795526281.488398,
+    "ast_hash": "b8fc022c94255c7deebfb066c6c42c96",
     "semantic_hash": ""
   },
   "translator-service/src/translator_service/provider_healthcheck.py": {
@@ -5730,9 +5730,9 @@
     "semantic_hash": ""
   },
   "translator-service/test/test_prepare_local.py": {
-    "mtime": 1795522136.5252328,
-    "seen": 1795522265.566825,
-    "ast_hash": "499be34552aa3ecc34629a35b3a9db29",
+    "mtime": 1795526206.917121,
+    "seen": 1795526281.489168,
+    "ast_hash": "5e36d74ea930fadef05e269af880db3e",
     "semantic_hash": ""
   },
   "postgresql/test/test_cluster_lifecycle_diagnostics.py": {

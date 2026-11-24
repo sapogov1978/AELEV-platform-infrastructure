@@ -13,6 +13,7 @@ import ssl
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -99,7 +100,13 @@ def prepared_kafka_identity(
         ):
             raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
     try:
-        context = ssl.create_default_context(cafile=str(ca))
+        # This CA authenticates the remote broker, not the issuer of our client.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cafile=str(ca))
+        if len(context.get_ca_certs()) != ca.read_bytes().count(
+            b"-----BEGIN CERTIFICATE-----"
+        ):
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
 
         def reject_password() -> str:
             raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
@@ -108,19 +115,39 @@ def prepared_kafka_identity(
         result = subprocess.run(
             [
                 "openssl",
-                "verify",
+                "x509",
+                "-noout",
                 "-purpose",
-                "sslclient",
-                "-CAfile",
-                str(ca),
+                "-dates",
+                "-ext",
+                "basicConstraints,extendedKeyUsage",
+                "-in",
                 str(certificate),
             ],
-            stdout=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=10,
             check=False,
         )
         if result.returncode:
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+        details = result.stdout.decode("ascii")
+        lines = details.splitlines()
+        dates = dict(
+            line.split("=", 1)
+            for line in lines
+            if line.startswith(("notBefore=", "notAfter="))
+        )
+        now = time.time()
+        if (
+            "SSL client : Yes" not in lines
+            or "SSL client CA : No" not in lines
+            or "TLS Web Client Authentication" not in details
+            or "CA:FALSE" not in details
+            or not ssl.cert_time_to_seconds(dates.get("notBefore", ""))
+            <= now
+            < ssl.cert_time_to_seconds(dates.get("notAfter", ""))
+        ):
             raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID") from error
