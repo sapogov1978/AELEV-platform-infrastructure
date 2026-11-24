@@ -2,6 +2,8 @@
 
 ## 2026-11-24 — Владельческая mTLS без SPIRE
 
+- В руководстве Grafana удалена устаревшая ссылка на SPIRE-координатор первоначальных входов: описаны действующий OIDC-оператор выдачи scoped tokens и отдельный владельческий TLS lifecycle. Границы изолированной проверки прав сохранены; код, runtime, каталог, образы и зависимости не меняются.
+
 - Исправлена ошибка направления mTLS в Translator local preparation: server CA доверяет broker, а не обязана подписывать client leaf. Отдельные own issuer/server trust проверены RED→GREEN; keypair, явный clientAuth/non-CA, сроки и file guards сохранены. 17 preparation tests прошли, issuer остаётся в существующем owner lifecycle, runtime/PKI/форматы не меняются.
 
 - На реальном fresh owner renewal воспроизведён и устранён ложный schema1 scope change: CSR/resign менял только порядок SKI/AKI. Candidate gate сохраняет все extension blocks/values/criticality, отказывает дублям; baseline/subject/key/issuer/bound/SHA fences остаются. Проверенный prospective proof дополняет существующий intent перед atomic effect и разрешает только точное собственное post-publication recovery без повторной выдачи. RED→GREEN и 37 узких X.509/negative/replay проверок; state/approval/отчёт не мигрируются, активные PKI вручную не менялись.

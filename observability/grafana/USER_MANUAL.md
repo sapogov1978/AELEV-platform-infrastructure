@@ -262,7 +262,7 @@ python3.13 test/local_publisher_e2e.py \
 
 ## 7. Создание и публикация панели
 
-Native проверка выше также вызывает корневой координатор первоначальных входов SPIRE: настоящие scoped tokens доставляются в закрытый PKI bundle, повтор сохраняет число service accounts, временная identity отзывается с HTTP 401, publisher остаётся действительным. Эта часть проверяет подготовку и права; SPIRE runtime и фактическое renewal enrollment она не запускает.
+Токены публикации выдаёт описанный выше `local-publisher.py` через собственный OIDC-вход Grafana; они доставляются в закрытые файлы владельца и не входят в TLS identity. Автоматическую выдачу, доставку и обновление TLS-сертификатов владелец обеспечивает отдельно по [действующему контракту workload identity](../../docs/api/workload-identity.md). Изолированная проверка Grafana подтверждает область прав и отзыв временной service account; она не заменяет проверку фактического renewal enrollment, текущего отчёта сопровождения или готовности всей платформы.
 
 [Минимальный JSON](examples/owner-metrics/dashboard.json) — рабочая панель `timeseries` с одним запросом. `uid=owner-demo-metrics` — стабильный ID панели; `id=null` и `version=0` в исходнике — не номер объекта чужой БД. `title` и `description` задаёт владелец. `datasource.uid=aelev-prometheus` указан в самой панели и в запросе; замените оба места, если оператор выдал другой UID. PromQL `aelev_demo_ticks_total{owner_id="owner-demo"}` выбирает только этот учебный ряд. `fieldConfig.defaults.unit=short` означает безразмерное число; для реальной метрики укажите корректную единицу (`s`, `bytes`, `percentunit` и т. п.), а не изменяйте число для красивой шкалы. `gridPos`, легенда, tooltip и период обновления — собственное оформление.
 

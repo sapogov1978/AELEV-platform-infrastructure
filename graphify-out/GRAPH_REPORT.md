@@ -1,17 +1,17 @@
 # Graph Report - PlatformInfrastructure  (2026-11-24)
 
 ## Corpus Check
-- 1010 files · ~669,886 words
+- 1010 files · ~669,935 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 197 file(s) not represented in the graph (top: .whl 62, (none) 42, .example 22)
 
 ## Summary
-- 11480 nodes · 23540 edges · 602 communities (550 shown, 52 thin omitted)
+- 11480 nodes · 23541 edges · 602 communities (550 shown, 52 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 1129 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8b783ecc`
+- Built from commit: `706a097a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
