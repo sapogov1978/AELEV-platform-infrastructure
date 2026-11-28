@@ -1,6 +1,6 @@
 # 00-INFRA-20261113-0018-independent-roles-and-translation-mtls — Независимое размещение ролей и mTLS Translator
 
-- **Статус:** Принят по подтверждению владельца от 2026-11-13
+- **Статус:** Принят; часть о SPIRE заменена [0019](00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md) по подтверждению владельца от 2026-11-13
 - **Дата:** 2026-11-13
 - **Уточняет:** 00-INFRA-0014, 00-INFRA-0015 и 00-INFRA-0017
 - **Частично заменяет:** 00-INFRA-0016 только в обязательном совместном размещении worker/provider через UDS и запрете входящего порта выбранного network provider; opaque payload, egress и generic credential mount сохраняются

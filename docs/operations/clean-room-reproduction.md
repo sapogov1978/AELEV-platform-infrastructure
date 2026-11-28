@@ -10,7 +10,6 @@
 - чистый checkout точного release commit без существующих контейнеров, сетей и volumes этого Compose project;
 - место и ресурсы по руководствам владельцев;
 - три заранее допущенных digest-pinned release images из manifest: Telemetry Delivery, внешний opaque Translation Provider и Translator worker; отдельно — закреплённый Observability Sender как build input и официальный digest-pinned Python test-driver для изолированной telemetry-приёмки. Исходники, модель и настройки реализации перевода не входят в `full-local`;
-- отдельное операторское решение на единственный запуск SPIRE installer с Docker socket; подтверждение не сохраняется в `.env`;
 - локальные secrets/PKI и внешние owner inputs, подготовленные владельческими средствами. Они не передаются в Git и не печатаются в evidence.
 
 Официальная установка Docker описана в [Docker Engine installation](https://docs.docker.com/engine/install/), Compose — в [Compose plugin installation](https://docs.docker.com/compose/install/), проверка образов по digest — в [Docker image digests](https://docs.docker.com/dhi/core-concepts/digests/).
@@ -29,7 +28,7 @@ python3 tools/full_local.py plan > "$AELEV_REPRO_WORKDIR/full-local-plan.json"
 
 Выполняйте команды в одной shell-сессии. `AELEV_REPRO_WORKDIR` находится вне checkout: plan, preflight, ручной BOM, временный пароль и итоговое evidence не создают неотслеживаемых файлов в исходниках. Каталог `$AELEV_REPRO_WORKDIR/gate` до запуска gate должен отсутствовать либо быть пустым; сам gate создаёт его. Ручные build/preflight/BOM ниже позволяют проверить отдельные входы; полный gate повторяет эти действия и формирует свой окончательный BOM.
 
-`git status --porcelain` должен быть пустым. `plan` обязан перечислить 15 владельцев, 57 корневых ролей, один внешний операторский вход, один внешний digest-pinned test-driver, один build input, три release images и двенадцать функций приёмки. Provider/worker-ячейка входит в состав только как разные подписанные digests; её отдельная acceptance-функция проверяет image health и opaque UDS без inference. Канонический машиночитаемый состав находится в [`full-local.json`](../../full-local.json); ручное исключение роли создаёт другой профиль.
+`git status --porcelain` должен быть пустым. `plan` обязан перечислить 14 владельцев, 57 корневых ролей, один внешний операторский вход, один внешний digest-pinned test-driver, один build input, три release images и двенадцать функций приёмки. Provider/worker-ячейка входит в состав только как разные подписанные digests; её отдельная acceptance-функция проверяет image health и opaque UDS без inference. Канонический машиночитаемый состав находится в [`full-local.json`](../../full-local.json); ручное исключение роли создаёт другой профиль.
 
 ## 2. Инициализировать и собрать без запуска
 
@@ -40,9 +39,9 @@ python3 tools/full_local.py init
 python3 tools/full_local.py build
 ```
 
-До `build` и BOM для fresh root/SPIRE приёмки явно объявляются достижимые опубликованные TLS входы всех семи владельцев наблюдаемости — Delivery, Grafana, Loki, Tempo, Prometheus, Collector и Blackbox. В ephemeral GitHub runner workflow вызывает `python3 test_infrastructure/root_routes.py prepare`: их основные loopback binds становятся `0.0.0.0`; опубликованные порты, TLS trust и отдельные operator-only binds сохраняются. Подготовщик отказывает вне CI, при прежних ресурсах любого из двух scopes и при override любого владельца до изменения файлов. Это позволяет host operator, SPIRE и consumers из независимых bridge-сетей достигать тех же опубликованных входов. После gate `root_routes.py restore` проверяет отсутствие собственных контейнеров и все семь исходных файлов перед записью. На операторском локальном стенде соответствующие разрешённые bind/hostname задаются явно до build по руководствам владельцев; этот CI-подготовщик не меняет рабочую установку. Обоснование — [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/): loopback publication доступна только Docker host.
+До `build` и BOM для fresh root приёмки явно объявляются достижимые опубликованные TLS входы всех семи владельцев наблюдаемости — Delivery, Grafana, Loki, Tempo, Prometheus, Collector и Blackbox. В ephemeral GitHub runner workflow вызывает `python3 test_infrastructure/root_routes.py prepare`: их основные loopback binds становятся `0.0.0.0`; опубликованные порты, TLS trust и отдельные operator-only binds сохраняются. Подготовщик отказывает вне CI, при прежних ресурсах корневого scope и при override любого владельца до изменения файлов. Это позволяет host operator и consumers из независимых bridge-сетей достигать тех же опубликованных входов. После gate `root_routes.py restore` проверяет отсутствие собственных контейнеров и все семь исходных файлов перед записью. На операторском локальном стенде соответствующие разрешённые bind/hostname задаются явно до build по руководствам владельцев; этот CI-подготовщик не меняет рабочую установку. Обоснование — [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/): loopback publication доступна только Docker host.
 
-`init` создаёт только отсутствующие локальные env/PKI прежними владельческими средствами и не перезаписывает существующие файлы. Только в новых env локального профиля он привязывает `*_SECRET_GID` и `*_PROVISION_UID` к identity текущего host-оператора. Только для заново созданных входов он также назначает этой группе чтение `0750/0640` на точные runtime mounts Translator и `secrets/fencing` PostgreSQL; закрытый Translator CA key остаётся за пределами runtime mount, а существующие деревья площадки не меняются. Для одноразовых задач clean-room он create-only доставляет сгенерированного локального deployment-admin Keycloak в отдельный `UI_ADMIN_ROOT` каждого владельца и только публичную CA локального IdP в объявленный отдельный `OIDC_CA_FILE` либо как `identity-ca.crt` в явно объявленный `OPERATOR_SECRET_ROOT`: закрытый CA key и client secret не копируются, существующий trust не заменяется. Закрытые secret roots получают `0750/0640`, отдельный публичный trust — `0755/0644`; общего secret mount нет, содержимое credentials не попадает в evidence. Уже существующие настройки и secrets площадки остаются неизменными; production получает эти файлы от внешнего secret manager/PKI по руководству владельца. `build` собирает все buildable-роли, три локальные SPIRE target и получает отсутствующие pull-only образы исключительно по digest; контейнеры не запускаются. Это сохраняет инвариант «build не выполняет up».
+`init` создаёт только отсутствующие локальные env/PKI прежними владельческими средствами и не перезаписывает существующие файлы. Только в новых env локального профиля он привязывает `*_SECRET_GID` и `*_PROVISION_UID` к identity текущего host-оператора. Только для заново созданных входов он также назначает этой группе чтение `0750/0640` на точные runtime mounts Translator и `secrets/fencing` PostgreSQL; закрытый Translator CA key остаётся за пределами runtime mount, а существующие деревья площадки не меняются. Для одноразовых задач clean-room он create-only доставляет сгенерированного локального deployment-admin Keycloak в отдельный `UI_ADMIN_ROOT` каждого владельца и только публичную CA локального IdP в объявленный отдельный `OIDC_CA_FILE` либо как `identity-ca.crt` в явно объявленный `OPERATOR_SECRET_ROOT`: закрытый CA key и client secret не копируются, существующий trust не заменяется. Закрытые secret roots получают `0750/0640`, отдельный публичный trust — `0755/0644`; общего secret mount нет, содержимое credentials не попадает в evidence. Уже существующие настройки и secrets площадки остаются неизменными; production получает эти файлы от внешнего secret manager/PKI по руководству владельца. `build` собирает все buildable-роли и получает отсутствующие pull-only образы исключительно по digest; контейнеры не запускаются. Это сохраняет инвариант «build не выполняет up».
 
 Для полного локального профиля `init` также create-only выдаёт каждому объявленному `UI_SECRET_ROOT` отдельную publisher identity от локальной CA Platform UI, публичные цепочки UI/IdP и отдельные owner-probe identities там, где технический health использует mTLS. Закрытые issuer keys остаются только у operator-side генератора и не монтируются в workload; `client-secret` по-прежнему создаёт только собственная status-provision задача. Это локальная PKI на 30 дней, не production admission и не автоматическая ротация.
 
@@ -54,29 +53,16 @@ python3 tools/full_local.py build
 
 ## 3. Подготовить owner inputs
 
-`full_local.py init` вызывает владельческие генераторы для отсутствующих local PKI/runtime, создаёт owner-local output directories и create-only файлы локального deployment-admin для provision-задач и закрыто останавливается при частичном PKI. Существующие `.env`, ключи, admin-файлы и secret roots не заменяются. Для нестандартных либо production identities выполните соответствующие разделы руководств [Keycloak](../../keycloak/USER_MANUAL.md), [PostgreSQL](../../postgresql/USER_MANUAL.md), [MinIO](../../minio/USER_MANUAL.md), [Observability](../../observability/USER_MANUAL.md), [Public Egress Gateway](../../public-egress-gateway/USER_MANUAL.md), [SPIRE](../../spire/USER_MANUAL.md), [Platform UI](../../platform-ui/USER_MANUAL.md) и [Translator](../../translator-service/USER_MANUAL.md). Не создавайте пустые файлы вместо удостоверений и не копируйте целые secret roots между владельцами.
-
-Следующая команда нужна только для отдельной ручной установки SPIRE. Для полного gate из раздела 6 её выполнять не требуется: его lifecycle-сценарии создают и снимают собственные временные установки. Ручной SPIRE installer запускается только в отдельном процессе с одноразовым окружением:
-
-```sh
-DRP_SPIRE_DOCKER_SOCKET_APPROVAL=operator-root-equivalent-v1 \
-  sh spire/install.sh server aelev-infrastructure-spire \
-  aelev/infrastructure-spire:local \
-  aelev/infrastructure-spire-installer:local \
-  --environment local --trust-domain local.example
-```
-
-Не экспортируйте approval в shell profile и не записывайте его в `.env`. Повторная установка поверх существующего состояния выполняется только по SPIRE manual.
+Подготовьте настоящие credentials/grants, доверие и автоматическое сопровождение владельческой PKI по [контракту identity](../api/workload-identity.md). Production issuer и актуальные отчёты допускаются отдельно. SPIRE component и его первоначальные полномочия не требуются. Ключи issuer не монтируются runtime.
 
 ## 4. Выполнить исчерпывающий preflight
 
 ```sh
-DRP_SPIRE_DOCKER_SOCKET_APPROVAL=operator-root-equivalent-v1 \
   python3 tools/full_local.py preflight --require-images \
   > "$AELEV_REPRO_WORKDIR/clean-room-preflight.json"
 ```
 
-Код `0` и `status=READY` означают только, что все env и owner input paths существуют, корневой Compose рендерится в точный service set, внешние образы заданы digest, локальные образы присутствуют, pull-only images неизменяемы и одноразовое подтверждение SPIRE присутствует в этом процессе.
+Код `0` и `status=READY` означают только, что все env и owner input paths существуют, корневой Compose рендерится в точный service set, внешние образы заданы digest, локальные образы присутствуют, pull-only images неизменяемы и владельческие inputs доступны.
 
 Код `2` сопровождается ограниченными `blocking_codes` без значений секретов. Исправляйте причину у владельца; не удаляйте проверку и не подменяйте digest tag-ом.
 
@@ -85,7 +71,6 @@ DRP_SPIRE_DOCKER_SOCKET_APPROVAL=operator-root-equivalent-v1 \
 На чистом release commit, после получения всех образов:
 
 ```sh
-DRP_SPIRE_DOCKER_SOCKET_APPROVAL=operator-root-equivalent-v1 \
   python3 tools/full_local.py bom --output "$AELEV_REPRO_WORKDIR/manual-release-bom.json"
 ```
 
@@ -93,11 +78,7 @@ BOM закрепляет source commit, канонические digest отре
 
 ## 6. Функциональная приёмка
 
-Root stage передаёт явный `--prepare-local-spire`, готовит раздельные выданные client identities и закрытый local input, затем вызывает публичные initial/repeat full-runtime up и status для всего manifest. Реальные enrollment/delivery/check создают пять квитанций девяти сетевых TLS identity; runtime leaf и issuer keys не смешиваются между операторами. Минутная свежесть поддерживается только на время теста через штатный renewal CLI. Core stop/down циклы явно выбирают только core-роли и сохраняют отдельную инкарнацию SPIRE; финальный cleanup учитывает оба физических координатора и частичный bootstrap без public export. Исходный owner state/public binding запрещает fresh bootstrap. Неизвестный результат не повторяется; новая fresh приёмка после cleanup требует отдельного чистого checkout. Production scheduler и разные физические узлы этим этапом не подтверждаются.
-
-До build/BOM workflow через существующий `platform-ui/publisher_authority.py prepare/stage` готовит отдельное 365-дневное поколение в `runtime/root-spire-publisher-authority` и перекрывающее доверие nginx. Старый root сохраняется; 30-дневные defaults и исходные issuer files не меняются. Два новых SPIRE leaf имеют 90 дней/`0600`; их issuer также обязан иметь запас более 30 дней. Это явный local/test input по принятой owner-certificate процедуре, без новой PKI policy или переноса CA keys в runtime. На ручном стенде подготовьте тот же вход по [руководству Platform UI](../../platform-ui/PROVIDER_OPERATIONS.md).
-
-При отказе публичного full-runtime CLI root lifecycle сохраняет только точное известное имя защитного кода `FULL_RUNTIME_*`, без исходных stdout/stderr. Неизвестная строка или дополнительные данные остаются общим `COMPOSE_UP_FAILED`; отсутствие public export SPIRE и требование owner handoff не маскируются этим общим кодом. Это классификация отказа, без повторной команды и без автоматической подготовки/замены identities. Основания — [результат subprocess](https://docs.python.org/3.13/library/subprocess.html#subprocess.CompletedProcess) и [OWASP: исключение credentials из журналов](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude).
+При отказе публичного full-runtime CLI root lifecycle сохраняет только точное известное имя защитного кода `FULL_RUNTIME_*`, без исходных stdout/stderr. Неизвестная строка или дополнительные данные остаются общим `COMPOSE_UP_FAILED`; требование owner handoff не маскируются этим общим кодом. Это классификация отказа, без повторной команды и без автоматической подготовки/замены identities. Основания — [результат subprocess](https://docs.python.org/3.13/library/subprocess.html#subprocess.CompletedProcess) и [OWASP: исключение credentials из журналов](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude).
 
 Полный прогон обязан получить отдельное доказательство для каждой функции из `full-local.json`:
 
@@ -110,9 +91,9 @@ Root stage передаёт явный `--prepare-local-spire`, готовит �
 7. доставка и запрос telemetry;
 8. приём, дедупликация и сохранение обеих очередей Translator без выбранного провайдера, включая полный restart и отказ Kafka;
 9. health и opaque UDS точной provider/worker-пары с синтетическим credential, без inference;
-10. настоящая выдача, ротация и отзыв workload identity;
-11. сбор, durable delivery, outage/recovery и Grafana-проекция наблюдения SPIRE;
-12. ограниченное восстановление с сохранением состояния.
+10. ограниченное восстановление с сохранением состояния.
+
+Автоматическая владельческая выдача, ротация и отзыв проверяются отдельными owner lifecycle gates по 0019; удалённые SPIRE stages не считаются доказательством нового PKI-профиля.
 
 Runner сам устанавливает lock-pinned test drivers, выполняет owner lifecycle-сценарии последовательно, сохраняет внешние отчёты и логи, вычисляет их SHA-256, сверяет Docker baseline и повторно проверяет чистоту source tree. Каталог evidence должен находиться вне checkout и быть пустым:
 
@@ -122,7 +103,6 @@ test -n "$CHROMIUM"
 install -m 600 /dev/null "$AELEV_REPRO_WORKDIR/viewer-password"
 cp platform-ui/secrets/provision/operator-password "$AELEV_REPRO_WORKDIR/viewer-password"
 chmod 600 "$AELEV_REPRO_WORKDIR/viewer-password"
-DRP_SPIRE_DOCKER_SOCKET_APPROVAL=operator-root-equivalent-v1 \
   python3 test_infrastructure/clean_room_gate.py \
   --output "$AELEV_REPRO_WORKDIR/gate" \
   --viewer-user platform-operator \

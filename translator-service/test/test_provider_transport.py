@@ -100,6 +100,10 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Authority, 
     monkeypatch.setenv("AELEV_ENVIRONMENT", "test")
     monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_TRANSPORT", "mtls")
     monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_TLS_ROOT", str(client_root))
+    monkeypatch.setenv(
+        "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG",
+        str(client_root / "owner-settings.json"),
+    )
     monkeypatch.setattr(runtime.health_heartbeat, "progress", Mock())
     return authority, client_root
 
@@ -143,14 +147,81 @@ def test_withdrawn_client_identity_cannot_send_text(
     client: tuple[Authority, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     authority, root = client
-    marker = json.loads((root / "current.json").read_text())
-    marker["state"] = "UNAVAILABLE"
-    (root / "current.json").write_text(json.dumps(marker))
+    marker = json.loads((root / "owner-report.json").read_text())
+    marker["ready"] = False
+    (root / "owner-report.json").write_text(json.dumps(marker))
     with server(authority) as (port, calls):
         monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_URL", f"https://localhost:{port}")
         with pytest.raises(RuntimeError, match="TRANSLATOR_PROVIDER_TLS_UNAVAILABLE"):
             runtime.compute(PAYLOAD)
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "stale",
+        "foreign-owner",
+        "missing-leaf",
+        "duplicate-leaf",
+        "wrong-hash",
+        "wrong-expiry",
+        "short-ca",
+        "future-success",
+    ],
+)
+def test_owner_lifecycle_failure_blocks_text_before_dispatch(
+    client: tuple[Authority, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    authority, root = client
+    report_path = root / "owner-report.json"
+    report = json.loads(report_path.read_text())
+    leaf = report["certificates"][0]
+    if failure == "stale":
+        report["checked_at"] = time.time() - 181
+    elif failure == "foreign-owner":
+        report["consumer_owner"] = "another-owner"
+    elif failure == "missing-leaf":
+        report["certificates"] = []
+    elif failure == "duplicate-leaf":
+        report["certificates"].append(leaf)
+    elif failure == "wrong-hash":
+        leaf["certificate_sha256"] = "0" * 64
+    elif failure == "wrong-expiry":
+        leaf["certificate_expires_at"] += 1
+    elif failure == "short-ca":
+        leaf["ca_expires_at"] = time.time() + 29 * 86400
+    else:
+        report["last_success_at"] = time.time() + 600
+    report_path.write_text(json.dumps(report))
+    with server(authority) as (port, calls):
+        monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_URL", f"https://localhost:{port}")
+        with pytest.raises(RuntimeError, match="TRANSLATOR_PROVIDER_TLS_UNAVAILABLE"):
+            runtime.compute(PAYLOAD)
+    assert calls == []
+
+
+def test_production_owner_pem_and_fresh_renewal_are_accepted(
+    client: tuple[Authority, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    authority, root = client
+    delivered(root, authority, *authority.leaf([CLIENT]), own=CLIENT, role="client")
+    policy = json.loads((root / "identity.json").read_text())
+    policy["environment"] = "production"
+    (root / "identity.json").write_text(json.dumps(policy))
+    monkeypatch.setenv("AELEV_ENVIRONMENT", "production")
+    report_path = root / "owner-report.json"
+    report = json.loads(report_path.read_text())
+    # The existing contract bounds checked_at, not the age of last_success_at.
+    report["last_success_at"] = time.time() - 3600
+    report_path.write_text(json.dumps(report))
+    with server(authority) as (port, calls):
+        monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_URL", f"https://localhost:{port}")
+        assert runtime.compute(PAYLOAD)["status"] == "SUCCEEDED"
+    assert len(calls) == 1
 
 
 def test_identity_renewal_during_handshake_requires_fresh_connection_before_text(
@@ -243,9 +314,9 @@ def test_presence_uses_authenticated_non_inference_network_probe(
         monkeypatch.setenv("AELEV_TRANSLATOR_PROVIDER_URL", f"https://localhost:{port}")
         assert presence.observe_provider() == "ONLINE"
         assert calls == [b"GET /healthz"]
-        marker = json.loads((root / "current.json").read_text())
-        marker["state"] = "UNAVAILABLE"
-        (root / "current.json").write_text(json.dumps(marker))
+        marker = json.loads((root / "owner-report.json").read_text())
+        marker["ready"] = False
+        (root / "owner-report.json").write_text(json.dumps(marker))
         assert presence.observe_provider() == "UNKNOWN"
         assert calls == [b"GET /healthz"]
 

@@ -9,6 +9,7 @@ services:
       AELEV_TRANSLATOR_PROVIDER_TRANSPORT: mtls
       AELEV_TRANSLATOR_PROVIDER_URL: ${AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_URL:?set routed HTTPS provider origin}
       AELEV_TRANSLATOR_PROVIDER_TLS_ROOT: /run/secrets/compute-provider
+      AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG: ${AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_CERTIFICATE_LIFECYCLE_CONFIG:?set absolute in-container lifecycle settings path}
       AELEV_ENVIRONMENT: ${AELEV_INFRASTRUCTURE_TRANSLATOR_ENVIRONMENT:?set environment}
       AELEV_TRANSLATOR_HEALTH_ROLE: worker
       AELEV_TRANSLATOR_HIGH_PRIORITY_BURST: ${AELEV_INFRASTRUCTURE_TRANSLATOR_HIGH_PRIORITY_BURST:?set high priority burst}
@@ -29,10 +30,11 @@ services:
       AELEV_TRANSLATOR_TELEMETRY_CLIENT_CERT_FILE: /run/secrets/telemetry/client/runtime.crt
       AELEV_TRANSLATOR_TELEMETRY_CLIENT_KEY_FILE: /run/secrets/telemetry/client/runtime.key
     volumes:
-      - type: volume
-        source: worker-svid
+      - type: bind
+        source: ${AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_TLS_ROOT:?set owner-managed TLS directory}
         target: /run/secrets/compute-provider
         read_only: true
+        bind: {create_host_path: false}
       - type: bind
         source: ${AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_IDENTITY_POLICY:?set worker public identity policy}
         target: /run/secrets/compute-provider/identity.json
@@ -62,11 +64,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
-
-volumes:
-  worker-svid:
-    name: ${AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_SVID_VOLUME:?set this worker instance SVID delivery volume}
-    external: true
 
 networks:
   worker-routed:

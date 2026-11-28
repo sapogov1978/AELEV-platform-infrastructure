@@ -1,0 +1,6 @@
+# Owner-local selection used by the canonical root composition.
+# The public CLI validates PROFILE as exactly local or network before Docker.
+include:
+  - path:
+      - ./compose.yml
+      - ./compose.${AELEV_INFRASTRUCTURE_KAFKA_PROFILE:-local}.yml

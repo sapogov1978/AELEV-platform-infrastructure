@@ -6,11 +6,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
+import ssl
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -59,16 +62,110 @@ def private_file(path: Path, value: str, secret_gid: int) -> None:
         output.write(value + "\n")
 
 
+def prepared_kafka_identity(
+    env: dict[str, str], *, admin: bool, secret_gid: int
+) -> None:
+    """Validate already delivered own SSL files; never issue or replace them."""
+    prefix = "AELEV_INFRASTRUCTURE_TRANSLATOR_KAFKA_"
+    root_key = prefix + ("ADMIN_SECRET_ROOT" if admin else "SECRET_ROOT")
+    root = ROOT / env[root_key]
+    if any(path.is_symlink() for path in (root, *root.parents)):
+        raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+    root = owned_path(env[root_key])
+    files: list[Path] = []
+    for suffix in ("CA_FILE", "CLIENT_CERT_FILE", "CLIENT_KEY_FILE"):
+        name = env[prefix + ("ADMIN_" if admin else "") + suffix]
+        if name == "NONE" or not name or Path(name).name != name:
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+        path = root / name
+        if (
+            path.is_symlink()
+            or not path.is_file()
+            or not 0 < path.stat().st_size <= 131072
+        ):
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+        files.append(path)
+    ca, certificate, key = files
+    if not private_mode_allowed(key, secret_gid):
+        raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+    for path in (ca, certificate):
+        raw = path.read_bytes()
+        if (
+            re.fullmatch(
+                rb"(?:-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+"
+                rb"-----END CERTIFICATE-----\s*)+",
+                raw,
+            )
+            is None
+        ):
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+    try:
+        # This CA authenticates the remote broker, not the issuer of our client.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cafile=str(ca))
+        if len(context.get_ca_certs()) != ca.read_bytes().count(
+            b"-----BEGIN CERTIFICATE-----"
+        ):
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+
+        def reject_password() -> str:
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+
+        context.load_cert_chain(certificate, key, password=reject_password)
+        result = subprocess.run(
+            [
+                "openssl",
+                "x509",
+                "-noout",
+                "-purpose",
+                "-dates",
+                "-ext",
+                "basicConstraints,extendedKeyUsage",
+                "-in",
+                str(certificate),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+            check=False,
+        )
+        if result.returncode:
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+        details = result.stdout.decode("ascii")
+        lines = details.splitlines()
+        dates = dict(
+            line.split("=", 1)
+            for line in lines
+            if line.startswith(("notBefore=", "notAfter="))
+        )
+        now = time.time()
+        if (
+            "SSL client : Yes" not in lines
+            or "SSL client CA : No" not in lines
+            or "TLS Web Client Authentication" not in details
+            or "CA:FALSE" not in details
+            or not ssl.cert_time_to_seconds(dates.get("notBefore", ""))
+            <= now
+            < ssl.cert_time_to_seconds(dates.get("notAfter", ""))
+        ):
+            raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise PreparationError("TRANSLATOR_LOCAL_KAFKA_IDENTITY_INVALID") from error
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--identity-ca", type=Path, required=True)
     arguments = parser.parse_args()
     try:
         env = read_env(ROOT / ".env")
+        kafka_protocol = env.get(
+            "AELEV_INFRASTRUCTURE_TRANSLATOR_KAFKA_SECURITY_PROTOCOL"
+        )
         if (
-            env.get("AELEV_INFRASTRUCTURE_TRANSLATOR_DATABASE_SSLMODE") != "disable"
-            or env.get("AELEV_INFRASTRUCTURE_TRANSLATOR_KAFKA_SECURITY_PROTOCOL")
-            != "PLAINTEXT"
+            env.get("AELEV_INFRASTRUCTURE_TRANSLATOR_ENVIRONMENT") != "local"
+            or env.get("AELEV_INFRASTRUCTURE_TRANSLATOR_DATABASE_SSLMODE") != "disable"
+            or kafka_protocol not in {"PLAINTEXT", "SSL"}
             or env.get("AELEV_INFRASTRUCTURE_TRANSLATOR_OTLP_HTTP_ENDPOINT")
         ):
             raise PreparationError("TRANSLATOR_LOCAL_PROFILE_REQUIRED")
@@ -76,6 +173,9 @@ def main() -> int:
         if not secret_gid_text.isdecimal():
             raise PreparationError("TRANSLATOR_LOCAL_SECRET_GID_INVALID")
         secret_gid = int(secret_gid_text)
+        if kafka_protocol == "SSL":
+            for admin in (False, True):
+                prepared_kafka_identity(env, admin=admin, secret_gid=secret_gid)
         database = owned_path(
             env["AELEV_INFRASTRUCTURE_TRANSLATOR_DATABASE_SECRET_ROOT"]
         )

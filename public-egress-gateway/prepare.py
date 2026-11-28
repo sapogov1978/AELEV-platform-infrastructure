@@ -1,4 +1,4 @@
-"""Explicit local PKI preparation; production identities come from SPIRE/PKI."""
+"""Explicit local PKI preparation; production identities come from approved owner PKI."""
 
 from __future__ import annotations
 

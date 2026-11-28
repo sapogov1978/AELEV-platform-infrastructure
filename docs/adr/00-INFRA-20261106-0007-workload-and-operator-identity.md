@@ -1,6 +1,6 @@
 # 00-INFRA-20261106-0007-workload-and-operator-identity — Удостоверения workloads и операторов
 
-- **Статус:** Принят
+- **Статус:** Принят; часть о SPIRE заменена [0019](00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md)
 - **Дата:** 2026-11-06
 - **Происхождение:** неизменяемые ADR-0017, ADR-0108, ADR-0111, ADR-0117, ADR-0119 и ADR-0154 из [архива выделения](../audit/inherited-adrs/INDEX.md)
 

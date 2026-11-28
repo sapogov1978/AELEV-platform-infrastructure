@@ -9,7 +9,6 @@ flowchart TB
     ROOT --> KAFKA["kafka/compose.yml<br/>Межсервисное взаимодействие<br/>1 broker/controller KRaft"]
     ROOT --> EGRESS["public-egress-gateway/compose.yml<br/>Контролируемый публичный HTTP(S)-доступ<br/>mTLS, отдельные права и квоты identities<br/>Собственный Swagger /docs"]
     ROOT --> IDP["keycloak/compose.yml<br/>Идентификация и доступ<br/>Keycloak + собственная PostgreSQL"]
-    ROOT --> SPIRE["spire/compose.yml + compose.observation.yml<br/>Выдача X.509-SVID; включена в full-local<br/>Собственные operator/node state и наблюдение<br/>Зашифрованное offline backup/restore"]
     ROOT --> MINIO["minio/compose.yml<br/>Хранилище артефактов<br/>2 площадки по 4 узла, site replication"]
     ROOT --> PG["postgresql/compose.yml<br/>Хранилище структурированных данных<br/>3 Patroni/PostgreSQL + 3 etcd<br/>Ограждение: docker / kubernetes / watchdog"]
     ROOT --> TR["translator-service/compose.remote.yml<br/>+ compose.local.yml + compose.compute.yml<br/>Собственная БД, миграция, topics,<br/>2 consumer, dispatcher, outbox, API<br/>Exact provider/worker images; opaque UDS"]
@@ -31,7 +30,6 @@ flowchart TB
     click KAFKA "kafka/architecture.mmd" "Подробная диаграмма Kafka"
     click EGRESS "public-egress-gateway/architecture.mmd" "Подробная диаграмма Public Egress Gateway"
     click IDP "keycloak/architecture.mmd" "Подробная диаграмма Keycloak"
-    click SPIRE "spire/architecture.mmd" "Подробная диаграмма SPIRE"
     click MINIO "minio/architecture.mmd" "Подробная диаграмма MinIO"
     click PG "postgresql/architecture.mmd" "Подробная диаграмма PostgreSQL"
     click TR "translator-service/architecture.mmd" "Подробная диаграмма Translator Service"

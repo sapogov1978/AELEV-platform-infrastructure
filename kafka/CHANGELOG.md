@@ -1,5 +1,11 @@
 # История kafka
 
+## 2026-11-24
+
+- Optional native ACL operator root больше не трактуется root initializer как HTTP/OIDC output: пустой root не вызывает отказ, готовый Kafka mTLS-каталог не получает чужой IdP CA. Явные UID/GID сохраняются, остальные operator guards прежние. Три filesystem-регрессии прошли без Kafka/Docker вызовов.
+
+- В обычную поставку возвращён уже реализованный сетевой профиль9ae915f: mTLS/default-deny ACL и собственная TLS-проба издателя. Root выбирает единственный broker через закрытый owner selector local|network; образы, Kafka3.9.1, Dockerfile и нативная C-проба не обновляются. Новая фактическая image/E2E квалификация выполняется отдельно.
+
 - 2026-11-14: собственная зависимость Platform UI client обновлена до immutable SDK 1.1.2 (SHA-256 d7fc03eee7df98d906a5390505a15e67c008fbeccd856f73ac0d5c67f62efb86): operator prepare явно задаёт SKI/AKI. Runtime/protocol Python-модули побайтно совместимы с 1.1.1; существующие credentials, UUID/sequence, журналы и восстановительные бюджеты этим handoff не меняются.
 
 - 2026-10-23: собственный издатель использует SQLite 3.53.4 при прежних Python/ОС/SDK и явную конечную restart-политику. Полный журнал проверяется до замены; UUID, последовательность и прежний бюджет сохраняются. Проверка сборки не подменяет фактическую установку.

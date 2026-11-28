@@ -1,5 +1,7 @@
 # Kafka — руководство пользователя
 
+`AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT` относится только к native Kafka ACL CLI: пустое значение допускается, пока эта отдельная операция не выбрана, а настроенный каталог оператор доставляет заранее. Root init не создаёт его как HTTP/OIDC output и не добавляет туда `identity-ca.crt`; Kafka operator использует собственное broker mTLS-доверие. Его явные `OPERATOR_UID`/`OPERATOR_GID` не заменяются HTTP provision UID/secret GID.
+
 ## Структура поставки
 
 ```text
@@ -30,7 +32,7 @@ kafka/
 
 ## Секреты: получение и подготовка
 
-Сам брокер в текущем одноузловом PLAINTEXT-рецепте не читает паролей, TLS-ключей или ACL-секретов. Это не означает защищённый доступ: данная поставка ограничена локальным профилем. Не создавайте фиктивные Kafka TLS-файлы и не открывайте текущий listener в интернет; защищённый удалённый broker требует отдельного реализованного рецепта. Следующий материал нужен только собственной UI-роли.
+Базовый compose.yml сохраняет прежний локальный PLAINTEXT-профиль. Защищённая установка использует compose.network.yml по разделу ниже; не открывайте локальный listener в интернет. Материал следующего раздела относится к UI-роли.
 
 ### Секреты издателя состояния
 
@@ -81,7 +83,7 @@ install -m 640 /secure/idp-ca.crt secrets/status/identity-ca.crt
 chmod 640 secrets/status/publisher.key secrets/status/publisher.crt
 ```
 
-Тестовую CA издателей создаёт оператор локальной оболочки при её явной подготовке PKI; берутся именно `issuer/publisher.crt/key`, не серверный ключ UI. В рабочей среде последнее подписание локальной CA не выполняют: удостоверение и обновляемую identity доставляет утверждённая PKI/SPIRE по [00-INFRA-20261106-0007-workload-and-operator-identity](../docs/adr/00-INFRA-20261106-0007-workload-and-operator-identity.md). CSR можно передать CA, закрытый ключ нельзя. Перед включением издателя доставьте также перечисленные файлы нативных проб и выполните собственный `--profile provision run --rm kafka-status-provision` из раздела запуска.
+Тестовую CA издателей создаёт оператор локальной оболочки при её явной подготовке PKI; берутся именно `issuer/publisher.crt/key`, не серверный ключ UI. В рабочей среде последнее подписание локальной CA не выполняют: удостоверение и обновляемую identity доставляет утверждённая PKI по [00-INFRA-20261106-0007-workload-and-operator-identity](../docs/adr/00-INFRA-20261106-0007-workload-and-operator-identity.md). CSR можно передать CA, закрытый ключ нельзя. Перед включением издателя доставьте также перечисленные файлы нативных проб и выполните собственный `--profile provision run --rm kafka-status-provision` из раздела запуска.
 
 ### Хранение, доступ и ротация
 
@@ -259,3 +261,37 @@ docker compose --env-file .env --profile ui stop kafka-status-publisher
 - [Kafka KRaft](https://kafka.apache.org/39/operations/kraft/) — роли broker/controller, metadata quorum и ограничения combined mode.
 - [Kafka delivery semantics](https://kafka.apache.org/39/documentation/#semantics) — at-least-once, идемпотентность и транзакционные границы.
 - [Docker Compose services](https://docs.docker.com/reference/compose-file/services/) — healthcheck, restart policy, volumes и сети поставки.
+
+## Защищённое сетевое подключение
+
+Канонический root/full-runtime выбирает один broker через владельческий `AELEV_INFRASTRUCTURE_KAFKA_PROFILE=network`; допустимы только local и network. Стандартный CLI проверяет значение до обращения к Docker. Для прямой самостоятельной установки используйте `docker compose --env-file .env -f compose.yml -f compose.network.yml config --quiet`, затем те же файлы с `up -d --no-build --pull never kafka`.
+
+Обязательны `CLUSTER_ID`, `TLS_SECRET_ROOT`, `TLS_SECRET_GID`, `TLS_SUPER_USERS` с префиксом AELEV_INFRASTRUCTURE_KAFKA_ и `ADVERTISED_LISTENERS=CLIENT://<routable-host>:<published-port>`. Superusers — точные `User:<Subject DN>` только broker и оператора. Broker root содержит `broker.pem` (PKCS#8 key+server chain) и `client-ca.crt`; issuer key туда не входит. Leaf имеет serverAuth/clientAuth и SAN advertised host, localhost и127.0.0.1 для собственного controller. UID1000 получает чтение через объявленный GID; директория0750, файлы0640 либо более строгий совместимый режим. Минимальный каталог подключается read-only без create_host_path.
+
+CLIENT использует SSL и обязательный client certificate; StandardAuthorizer запрещает операции без ACL. Controller9093 и технический HEALTH9094 слушают только loopback. HEALTH не имеет предметных полномочий. Нативная C-проба читает только ApiVersions/пустой Metadata через9094; внешний TLS/ACL и успешное чтение topics проверяются отдельно. Publisher получает собственные kafka-ca.crt/kafka-client.crt/kafka-client.key в своём UI_SECRET_ROOT и новый образ с настоящим TLS probe.
+
+Владельческая административная identity использует штатный Kafka CLI; собственного JSON-протокола grants или общего каталога topics нет:
+
+```sh
+/opt/kafka/bin/kafka-acls.sh --bootstrap-server <advertised-host:port> \
+  --command-config <own-admin.properties> --add \
+  --allow-principal 'User:<exact-client-Subject-DN>' \
+  --operation Read --operation Describe --topic <literal-topic>
+```
+
+Group Read задаётся отдельной записью `--group <literal-group>`; при необходимости явно передайте `--resource-pattern-type literal`. Не используйте wildcard principal/resource или runtime admin identity. Сначала владелец применяет свои topic declarations и точные producer/consumer/group grants, затем запускает роли. Отсутствие grants не исправляется отключением authorizer. Изменение cluster ID не является recovery. Broker PEM update и reload/activation выполняются владельцем после renewal; этот профиль не объявляет автоматический Kafka TLS reload или production admission.
+
+Историческая квалификация профиля находится в commit9ae915f; новая сборка и текущий E2E проверяются отдельно. Основания: [Kafka3.9 SSL/PEM](https://kafka.apache.org/39/security/encryption-and-authentication-using-ssl/) и [Kafka3.9 ACL](https://kafka.apache.org/39/security/authorization-and-acls/).
+
+Для обычного автоматического применения точных grants используйте отдельную владельческую operation `compose.operator.yml`, сервис `kafka-acl-provisioner`, профиль provision. Он использует тот же admitted Kafka image и собственный минимальный OPERATOR_SECRET_ROOT read-only в /run/secrets/kafka-operator; UID/GID и OPERATOR_NETWORK задаются явно. Broker private key туда не подключается. Команда:
+
+```sh
+docker compose --env-file .env -f compose.operator.yml --profile provision \
+  run --rm --no-deps kafka-acl-provisioner \
+  --bootstrap-server <advertised-host:port> \
+  --command-config /run/secrets/kafka-operator/<own-properties> \
+  --add --allow-principal 'User:<exact-DN>' --operation Read \
+  --operation Describe --topic <literal-topic>
+```
+
+Это штатный native CLI, не новый ACL executor или декларация предметных ресурсов инфраструктуры. После применения grants одноразовый процесс завершается; start/restart брокера и consumer RESUME не выполняются.

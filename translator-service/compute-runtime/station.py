@@ -87,9 +87,15 @@ def _local_engine(docker: str) -> tuple[dict[str, Any], str]:
 
 
 def _compose(
-    docker: str, endpoint: str, env_file: Path, role: str = "bundle"
+    docker: str,
+    endpoint: str,
+    env_file: Path,
+    role: str = "bundle",
+    tls_volume: bool = False,
 ) -> list[str]:
     if role not in {"bundle", "provider", "worker"}:
+        raise RuntimeError("TRANSLATOR_COMPUTE_ROLE_INVALID")
+    if tls_volume and role == "bundle":
         raise RuntimeError("TRANSLATOR_COMPUTE_ROLE_INVALID")
     recipe = COMPOSE if role == "bundle" else ROOT / f"compose.compute-{role}.mtls.yml"
     if (
@@ -120,6 +126,11 @@ def _compose(
         str(env_file.resolve()),
         "-f",
         str(recipe),
+        *(
+            ["-f", str(ROOT / f"compose.compute-{role}.mtls-volume.yml")]
+            if tls_volume
+            else []
+        ),
     ]
 
 
@@ -217,19 +228,29 @@ def _network_configuration(configuration: dict[str, Any], role: str) -> dict[str
         )
     ):
         raise RuntimeError("TRANSLATOR_COMPUTE_CONFIGURATION_INVALID")
+    mounts = service.get("volumes", [])
+    volume_delivery = any(
+        isinstance(mount, dict)
+        and cast(dict[str, Any], mount).get("target") == "/run/secrets/compute-provider"
+        and cast(dict[str, Any], mount).get("type") == "volume"
+        for mount in mounts
+    )
     expected = {
         "/run/secrets/compute-provider",
-        "/run/secrets/compute-provider/identity.json",
+        *(() if volume_delivery else ("/run/secrets/compute-provider/identity.json",)),
         *(
             (
                 "/run/secrets/provider/credential.env",
-                "/run/secrets/compute-provider/transport.json",
+                *(
+                    ()
+                    if volume_delivery
+                    else ("/run/secrets/compute-provider/transport.json",)
+                ),
             )
             if role == "provider"
             else ("/run/secrets/database", "/run/secrets/telemetry/client")
         ),
     }
-    mounts = service.get("volumes", [])
     if (
         len(mounts) != len(expected)
         or any(not isinstance(mount, dict) for mount in mounts)
@@ -238,11 +259,19 @@ def _network_configuration(configuration: dict[str, Any], role: str) -> dict[str
     ):
         raise RuntimeError("TRANSLATOR_COMPUTE_CONFIGURATION_INVALID")
     for mount in mounts:
-        if mount["target"] == "/run/secrets/compute-provider":
+        if (
+            mount.get("type") == "volume"
+            and mount.get("target") == "/run/secrets/compute-provider"
+        ):
             declared = configuration.get("volumes", {}).get(mount.get("source"), {})
-            if mount.get("type") != "volume" or declared.get("external") is not True:
+            if (
+                declared.get("external") is not True
+                or not isinstance(declared.get("name"), str)
+                or not declared["name"]
+            ):
                 raise RuntimeError("TRANSLATOR_COMPUTE_CONFIGURATION_INVALID")
-        elif (
+            continue
+        if (
             mount.get("type") != "bind"
             or mount.get("bind", {}).get("create_host_path") is not False
             or not Path(str(mount.get("source", ""))).is_absolute()
@@ -281,6 +310,13 @@ def _network_configuration(configuration: dict[str, Any], role: str) -> dict[str
             or not str(environment.get("AELEV_TRANSLATOR_PROVIDER_URL", "")).startswith(
                 "https://"
             )
+            or not Path(
+                str(
+                    environment.get(
+                        "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG", ""
+                    )
+                )
+            ).is_absolute()
             or "AELEV_TRANSLATOR_SOCKET_PATH" in environment
             or service.get("entrypoint") is not None
         ):
@@ -351,16 +387,97 @@ def _network_owner(
             raise RuntimeError("TRANSLATOR_COMPUTE_OWNER_HANDOFF_REQUIRED")
 
 
-def run(action: str, env_file: Path, timeout: int, role: str = "bundle") -> None:
+def _exact_local_image(
+    docker: str, endpoint: str, reference: str, service: str
+) -> bool:
+    if not PINNED_IMAGE.fullmatch(reference):
+        raise RuntimeError("TRANSLATOR_COMPUTE_PINNED_IMAGE_REQUIRED")
+    try:
+        raw = _execute(
+            [
+                docker,
+                "--host",
+                endpoint,
+                "image",
+                "inspect",
+                "--format",
+                "{{json .}}",
+                reference,
+            ],
+            capture=True,
+        )
+    except subprocess.CalledProcessError as error:
+        # Only a confirmed absent image permits the ordinary exact-reference pull.
+        # Daemon/permission failures must not be mistaken for an absent artifact.
+        if (
+            error.returncode == 1
+            and isinstance(error.stderr, str)
+            and error.stderr.strip().endswith("No such image: " + reference)
+        ):
+            return False
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_INSPECTION_FAILED") from None
+    image: object = json.loads(raw)
+    expected = {
+        "translation-provider": {
+            "org.opencontainers.image.source": "https://github.com/sapogov1978/AELEV-translation-provider",
+            "io.aelev.translation-provider.contract": "opaque-v1",
+        },
+        "translator-worker": {
+            "org.opencontainers.image.source": "https://github.com/sapogov1978/AELEV-platform-infrastructure",
+            "io.aelev.translator.role": "opaque-provider-worker",
+        },
+    }
+    if not isinstance(image, dict) or service not in expected:
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    value = cast(dict[str, Any], image)
+    config_value: object = value.get("Config")
+    if not isinstance(config_value, dict):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    config = cast(dict[str, Any], config_value)
+    labels_value: object = config.get("Labels")
+    if not isinstance(labels_value, dict):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    labels = cast(dict[str, Any], labels_value)
+    digests: object = value.get("RepoDigests")
+    if (
+        re.fullmatch(r"sha256:[0-9a-f]{64}", str(value.get("Id", ""))) is None
+        or not isinstance(digests, list)
+        or reference not in cast(list[object], digests)
+        or value.get("Os") != "linux"
+        or config.get("User") != "10001:10001"
+        or any(labels.get(key) != desired for key, desired in expected[service].items())
+    ):
+        raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_IDENTITY_INVALID")
+    return True
+
+
+def _prepare_images(
+    docker: str, endpoint: str, command: list[str], configuration: dict[str, Any]
+) -> None:
+    for service, row in configuration["services"].items():
+        reference = str(row["image"])
+        if not _exact_local_image(docker, endpoint, reference, service):
+            _execute(command + ["pull", service])
+            if not _exact_local_image(docker, endpoint, reference, service):
+                raise RuntimeError("TRANSLATOR_COMPUTE_IMAGE_NOT_INSTALLED")
+
+
+def run(
+    action: str,
+    env_file: Path,
+    timeout: int,
+    role: str = "bundle",
+    tls_volume: bool = False,
+) -> None:
     docker = _docker()
     info, endpoint = _local_engine(docker)
-    command = _compose(docker, endpoint, env_file, role)
+    command = _compose(docker, endpoint, env_file, role, tls_volume)
     _execute(command + ["version"], capture=True)
     configuration = _configuration(command, role)
     if role != "bundle" and action in {"start", "stop"}:
         _network_owner(docker, endpoint, command, configuration, action)
     if action == "prepare":
-        _execute(command + ["pull"])
+        _prepare_images(docker, endpoint, command, configuration)
     elif action == "start":
         _execute(command + ["up", "--detach", "--wait", "--wait-timeout", str(timeout)])
     elif action == "status":
@@ -392,6 +509,11 @@ def main() -> None:
     parser.add_argument("--env-file", type=Path, required=True)
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument(
+        "--tls-volume",
+        action="store_true",
+        help="Use this instance's owner-managed external TLS delivery volume",
+    )
+    parser.add_argument(
         "--role", choices=("bundle", "provider", "worker"), default="bundle"
     )
     args = parser.parse_args()
@@ -399,7 +521,7 @@ def main() -> None:
         raise SystemExit("TRANSLATOR_COMPUTE_TIMEOUT_INVALID")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
-        run(args.action, args.env_file, args.timeout, args.role)
+        run(args.action, args.env_file, args.timeout, args.role, args.tls_volume)
     except (
         json.JSONDecodeError,
         OSError,

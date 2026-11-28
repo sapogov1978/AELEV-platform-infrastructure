@@ -1,0 +1,21 @@
+services:
+  translator-worker:
+    volumes: !override
+      - type: volume
+        source: worker-tls
+        target: /run/secrets/compute-provider
+        read_only: true
+      - type: bind
+        source: ${AELEV_INFRASTRUCTURE_TRANSLATOR_DATABASE_SECRET_ROOT:?set worker database identity directory}
+        target: /run/secrets/database
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${AELEV_INFRASTRUCTURE_TRANSLATOR_TELEMETRY_SECRET_ROOT:?set worker telemetry identity directory}/client
+        target: /run/secrets/telemetry/client
+        read_only: true
+        bind: {create_host_path: false}
+volumes:
+  worker-tls:
+    name: ${AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_TLS_VOLUME:?set this instance owner TLS volume}
+    external: true

@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-11-28 — Объединение владельческой PKI и инфраструктурной диагностики
+
+- Сохранены обе ветви истории: владельческая mTLS без SPIRE по ADR-0019 и PostgreSQL SSH/HA с физическим backup/restore, проверкой fault/quorum, cleanup и release gates. Конфликты clean-room разрешены с сохранением безопасной Grafana readiness, MinIO provisioning и вложенной runtime-диагностики; удалённые SPIRE fixture и bootstrap не возвращаются. Руководства сохраняют явные CI-маршруты семи владельцев наблюдаемости и действующий состав из 53 ролей. Это объединение Source без запуска сервисов, изменения очередей или переноса старого clean-room/production допуска на новый commit.
+
+## 2026-11-24 — Владельческая mTLS без SPIRE
+
+- В руководстве Grafana удалена устаревшая ссылка на SPIRE-координатор первоначальных входов: описаны действующий OIDC-оператор выдачи scoped tokens и отдельный владельческий TLS lifecycle. Границы изолированной проверки прав сохранены; код, runtime, каталог, образы и зависимости не меняются.
+
+- Исправлена ошибка направления mTLS в Translator local preparation: server CA доверяет broker, а не обязана подписывать client leaf. Отдельные own issuer/server trust проверены RED→GREEN; keypair, явный clientAuth/non-CA, сроки и file guards сохранены. 17 preparation tests прошли, issuer остаётся в существующем owner lifecycle, runtime/PKI/форматы не меняются.
+
+- На реальном fresh owner renewal воспроизведён и устранён ложный schema1 scope change: CSR/resign менял только порядок SKI/AKI. Candidate gate сохраняет все extension blocks/values/criticality, отказывает дублям; baseline/subject/key/issuer/bound/SHA fences остаются. Проверенный prospective proof дополняет существующий intent перед atomic effect и разрешает только точное собственное post-publication recovery без повторной выдачи. RED→GREEN и 37 узких X.509/negative/replay проверок; state/approval/отчёт не мигрируются, активные PKI вручную не менялись.
+
+- Исправлен обнаруженный реальным fresh init конфликт optional Kafka ACL operator: ровно его native SECRET_ROOT исключён из подготовки HTTP/OIDC output и IdP trust. Пустой root и готовые native inputs/UID/GID сохраняются; действующие HTTP guards и create-only trust не меняются. Три filesystem-регрессии и полный узкий full_local набор (21 тест) прошли без Docker.
+
+- Штатный Translator station prepare теперь сохраняет проверенные точные локальные артефакты без безусловного registry pull: обязательны реальный RepoDigest, прежние source/role labels, Linux и UID/GID10001. Отсутствующий образ скачивается адресно и проверяется заново; ошибочные metadata/daemon закрыто отклоняются. 26 узких station tests прошли; это не новый admission flag и не перенос production claims.
+
+- После настоящего nonbillable UDS probe закреплены новые native ARM64 provider/worker references с отдельным локальным qualification report. Документ фиксирует фактический source/runtime-input hash и image digests; прежние подписи, CI, другие CPU и model quality этим образам не приписываются. Обычная проверка manifest/env/exact image сохранена, обходов допуска не добавлено. Прогноз блока до начала — 20–30 минут на сборку и фактическую проверку пары.
+
+- Закрыт обнаруженный перед свежим запуском конфликт root preparation и выбранного Kafka network profile: Translator local DB/API init допускает уже подготовленный Kafka SSL и проверяет обе собственные TLS identities, не выпуская их и не сбрасывая настройки. Production/удалённые SQL/telemetry guards и совместный UDS compute recipe сохраняются. Одиннадцать узких тестов прошли; этот Source successor не переобъявляет прежний commit/bundle исправленным.
+
+- Translator экспортирует штатные точные Kafka ACL отдельно для topic-admin и runtime: шесть собственных topics v1/v2, две объявленные consumer groups и idempotent producer. Для действующего operator `/v1/translate` дополнительно разрешена запись ровно двух request topics v2; запись v1, wildcard и runtime-admin права не добавлены. Экспорт чистый, без соединения с Kafka; пять узких проверок прошли.
+
+- На прежнем Python/Alpine добавлен отдельный generic certificate-delivery build target и первоначальный owner-volume preparer, использующие существующий binding/report/точные labels. Получатель проверяет реальный ключ/issuer/TLS purpose, полный публичный report и compute URI policy, если она объявлена; Kafka/SQL сохраняют собственный DN без HTTP policy. Приватный ключ и явно заданное peer-доверие сохраняются. 14 узких проверок подтверждают реальный local TLS и отказ scope-конфликтов; фактическая image/volume delivery проверяется Root отдельно. Translator получил две необязательные owner TLS-volume recipes без nested binds и opaque env/entrypoint overrides.
+
+- Для чистого защищённого запуска возвращён существующий Kafka mTLS/StandardAuthorizer профиль из9ae915f с прежним образом и нативной пробой. Root использует один broker через закрытый owner selector local|network; ACL задают владельцы через штатный Kafka CLI/AdminClient, общего каталога ресурсов или нового executor нет. Новый локальный Source является кандидатом2.0.0-dev.20261124, а не изменённым опубликованным1.1.7; offline archive/lock сохраняет фактический commit.
+
+- По явному решению владельца добавлен ADR-0019. Удалены активный SPIRE component, native bootstrap/export/renewal, root inclusion, каталожные роли и CI. Полный runtime использует обычные владельческие роли без отдельного identity coordinator. Translator mTLS принимает pem-files-v1 и существующий owner lifecycle report; URI/CA/hostname/EKU/time/key checks и opaque provider boundary сохраняются. Старые подписанные выпуски и исторические отчёты не переобъявляются. Новые image/clean-room/E2E gates выполняются отдельно.
+
+## 2026-11-23
+
+- В существующих root/owner `TASKS.md` явно открыт TODO-MVP распределённой приватной operator-пробы Blackbox Exporter и Prometheus: текущий локальный E2E по решению пользователя использует две отдельные владельческие сети, а настраиваемый межузловой TCP-маршрут без общей сети ещё не поддерживается. Это ограничение конфигурации отделено от отложенной физической приёмки; критерии сохраняют mTLS/SNI, браузерные endpoints и отдельные Source ABI/recovery gates. Только документация; замороженные исходники, образы и runtime не изменены.
+
 ## 2026-11-16
 
 - Full clean-room `eafe330` прошёл MinIO replication, затем остановился на вложенном `FULL_RUNTIME_COMMAND_FAILED`; все восемь MinIO узлов healthy, OOM отсутствует. Root test caller теперь сохраняет последний объявленный full-runtime этап, public-catalog task и finite metadata существующих закрытых command failure files. Raw output/paths/credentials исключены; FAILED/UNKNOWN, исходный exit code, runtime/retries/endpoint guards сохраняются. Прогноз — 15–25 минут на реализацию/проверки и один диагностический trial для установления вложенной причины.

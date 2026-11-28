@@ -11,7 +11,6 @@
 | Доставка закреплённого source archive и отдельных закрытых owner inputs на узел | [контракт](docs/api/node-artifact.md), [node_artifact.py](tools/node_artifact.py) |
 | Состав и быстрый запуск инфраструктуры | [README.md](README.md) |
 | Полный штатный runtime и защита инкарнаций | [API установки](docs/api/installation.md#полный-локальный-профиль), [full_runtime.py](tools/full_runtime.py) |
-| Первоначальные локальные входы SPIRE и оператор Grafana | [spire_local.py](tools/spire_local.py), [подготовка владельца](spire/USER_MANUAL.md#подготовить-локальный-initial-bundle) |
 | Подготовка, эксплуатация и восстановление | [USER_MANUAL.md](USER_MANUAL.md) |
 | Нормативные ограничения | [SPEC.md](SPEC.md) |
 | Состояние задач слоя | [TASKS.md](TASKS.md) |
@@ -29,7 +28,7 @@
 |---|---|
 | Межсервисный транспорт | [Kafka](kafka/INDEX.md) |
 | Идентификация и доступ | [Keycloak](keycloak/INDEX.md) |
-| Удостоверения рабочих нагрузок | [SPIRE](spire/INDEX.md) |
+| Удостоверения рабочих нагрузок | [Owner PKI](docs/api/workload-identity.md) |
 | Объектное хранилище | [MinIO](minio/INDEX.md) |
 | Транзакционное хранилище | [PostgreSQL](postgresql/INDEX.md) |
 | Контролируемый публичный доступ | [Public Egress Gateway](public-egress-gateway/INDEX.md) |

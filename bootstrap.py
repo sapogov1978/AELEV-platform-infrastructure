@@ -143,6 +143,20 @@ def compose(
     environment: dict[str, str] | None = None,
     capture: bool = False,
 ) -> subprocess.CompletedProcess[str]:
+    if directory == ROOT:
+        selected_environment = os.environ.copy()
+        selected_environment.update(environment or {})
+        owner_environment = ROOT / "kafka/.env"
+        profile = selected_environment.get(
+            "AELEV_INFRASTRUCTURE_KAFKA_PROFILE",
+            read_env(owner_environment).get(
+                "AELEV_INFRASTRUCTURE_KAFKA_PROFILE", "local"
+            )
+            if owner_environment.exists()
+            else "local",
+        )
+        if profile not in {"local", "network"}:
+            raise QuickstartError("KAFKA_PROFILE_INVALID")
     return run(
         [
             "docker",
@@ -714,19 +728,9 @@ def main() -> int:
     parser.add_argument("--capability", action="append", choices=tuple(CAPABILITIES))
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--full-runtime", action="store_true")
-    spire_inputs = parser.add_mutually_exclusive_group()
-    spire_inputs.add_argument("--spire-initial-input", type=Path)
-    spire_inputs.add_argument("--spire-local-input", type=Path)
-    parser.add_argument("--spire-renewal-input", type=Path)
     args = parser.parse_args()
     if args.full_runtime and args.capability:
         parser.error("--full-runtime cannot be combined with --capability")
-    if (
-        args.spire_initial_input is not None
-        or args.spire_local_input is not None
-        or args.spire_renewal_input is not None
-    ) and (not args.full_runtime or args.command != "up"):
-        parser.error("SPIRE input options require up --full-runtime")
 
     def operation() -> None:
         if not args.full_runtime:
@@ -741,9 +745,6 @@ def main() -> int:
                 no_build=args.no_build,
                 verify_scope=verify_scope,
                 initialize_core=initialize,
-                spire_initial_input=args.spire_initial_input,
-                spire_local_input=args.spire_local_input,
-                spire_renewal_input=args.spire_renewal_input,
             )
         except full_local.FullLocalError as error:
             raise QuickstartError(str(error)) from None

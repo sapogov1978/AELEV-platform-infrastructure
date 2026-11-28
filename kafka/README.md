@@ -10,6 +10,8 @@
 
 ## Запуск
 
+Сетевой mTLS-профиль использует `compose.yml` + `compose.network.yml` с действующим issuer и точными владельческими ACL. Канонический root выбирает его через `AELEV_INFRASTRUCTURE_KAFKA_PROFILE=network` в Kafka env; `local` сохраняет прежний локальный профиль и не считается защищённым full deployment. Второй broker не создаётся. [Параметры и ACL](USER_MANUAL.md#защищённое-сетевое-подключение).
+
 После подготовки по [руководству](USER_MANUAL.md), из этого каталога:
 
 ```sh

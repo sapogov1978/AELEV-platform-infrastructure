@@ -2,7 +2,11 @@
   "schema_version": 1,
   "product": "platform-infrastructure",
   "sources": {
-    "full-local.json": "b12d390390204814bf3dc39252888e5653906abc73089fb22e60a01bb41fbf71",
+    "full-local.json": "95fa0f36e7a22d7b64aaec2736fbe4c78ad5eff59e04fdc4a294611287e577dc",
+    "kafka/compose.local.yml": "c2648e5d1f857bfa01f5931280c0fb1d8e587484715b0577f9f621d0ded02a87",
+    "kafka/compose.network.yml": "2231043cede91757d40cb1717509b77d167a40178e34bf4bb46965808a2bf639",
+    "kafka/compose.operator.yml": "4c0736493f899b7d0932fc7e67405b214a588b89d2e6a483d5e6f963bc53cff9",
+    "kafka/compose.selected.yml": "2629985e859a7734c19dda10233f14d96187e0031ecd934d7b2667d39c038128",
     "kafka/compose.yml": "8548022add6e9ffb9c59576152612025a5578a66da17330b242e01b7fd397d22",
     "keycloak/compose.local-bridge.yml": "3f3c2cb97a0bbb0fcdfeb6f39ad245ef2db727eb149fd3004c112b10535f89dd",
     "keycloak/compose.yml": "855e69900f650148a63dc479e87c263c90f5cf2ef11a1119296bd1e7f4dfcb05",
@@ -24,13 +28,10 @@
     "postgresql/compose.watchdog.yml": "031b3ec799081c9cd242d526bf1f7748ec6e52718fe21a4ae1cedadad7d08e50",
     "postgresql/compose.yml": "55786804ad47768474345fff39cd28d4be26c33f8cfa187b8d7cc0cbc04fa2cb",
     "public-egress-gateway/compose.yml": "190744fc9e750edd858d2cb80190319248d07b1f2290702d648f7299f163b85e",
-    "spire/compose.agent.yml": "f67f798464e074de4461bfb295713bd96916598d8fd77acb22bbb0ae53f89b2a",
-    "spire/compose.default.yml": "4de915665db3af2563c196efcca463e925867ca3f40443fa219015074dc3eba5",
-    "spire/compose.group.yml": "ec178dbb9a283578992d90c419011c3807aef74101307d368c173f5ecd5b0611",
-    "spire/compose.observation.yml": "47b6606b8412e3c7dc3e186bfaf1e8f31df53e9876b88fa153f4e3e2982794d5",
-    "spire/compose.yml": "dd2933b2ad45d68d377c8b45fcc74008643511c0908559e3c1b0cf0a8ab502a5",
-    "translator-service/compose.compute-provider.mtls.yml": "0523764d87a2d145091bcfb4549a8d9fbff48bb287f394c0ca37c4f0dd125d0d",
-    "translator-service/compose.compute-worker.mtls.yml": "ddaf932617f899cc0ab8a7822f7d28319de2018a14d22b590a370e448ed1e8da",
+    "translator-service/compose.compute-provider.mtls-volume.yml": "9fc7cfe46dde0411bea1d9851972d76fe06a743fc64168b93d1b44f603237edb",
+    "translator-service/compose.compute-provider.mtls.yml": "bed9535c304dce6718653cee16ca424e546cbb7259695cc6512fe1db42e658d2",
+    "translator-service/compose.compute-worker.mtls-volume.yml": "36d513b400c2b7e6a688e8557d0df7190d226b629126840f9719d069fe59d37b",
+    "translator-service/compose.compute-worker.mtls.yml": "327533e5d6c4122d665ed57d9fb1804bebca7fd889063b0574dc8f661d337912",
     "translator-service/compose.compute.yml": "0498391d73700184d4098afdb75aa63b1d92187799dc50e36533971ff0a21900",
     "translator-service/compose.local.yml": "c88f19b9a710acdcc7ea6608338b0c1b7c73b8cc0c2d221fc5036e857ebdb5aa",
     "translator-service/compose.remote.yml": "f6d0be4fa7a970ef0da73084328e039e55062d8b393a4c2d1b8de1672df5d06d",
@@ -602,19 +603,44 @@
       "kind": "runtime",
       "opaque": false,
       "local_state": true,
-      "credentials_required": false,
+      "credentials_required": true,
       "recipes": [
+        "kafka/compose.network.yml",
         "kafka/compose.yml"
       ],
       "configuration_variables": [
         "AELEV_INFRASTRUCTURE_KAFKA_ADVERTISED_LISTENERS",
         "AELEV_INFRASTRUCTURE_KAFKA_BIND",
+        "AELEV_INFRASTRUCTURE_KAFKA_CLUSTER_ID",
         "AELEV_INFRASTRUCTURE_KAFKA_HEAP_OPTS",
         "AELEV_INFRASTRUCTURE_KAFKA_IMAGE",
         "AELEV_INFRASTRUCTURE_KAFKA_MESSAGE_MAX_BYTES",
-        "AELEV_INFRASTRUCTURE_KAFKA_PORT"
+        "AELEV_INFRASTRUCTURE_KAFKA_PORT",
+        "AELEV_INFRASTRUCTURE_KAFKA_TLS_SECRET_GID",
+        "AELEV_INFRASTRUCTURE_KAFKA_TLS_SECRET_ROOT",
+        "AELEV_INFRASTRUCTURE_KAFKA_TLS_SUPER_USERS"
       ],
       "compose_profiles": []
+    },
+    {
+      "id": "kafka-acl-provisioner",
+      "owner": "kafka",
+      "kind": "operation",
+      "opaque": false,
+      "local_state": false,
+      "credentials_required": true,
+      "recipes": [
+        "kafka/compose.operator.yml"
+      ],
+      "configuration_variables": [
+        "AELEV_INFRASTRUCTURE_KAFKA_IMAGE",
+        "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_GID",
+        "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_SECRET_ROOT",
+        "AELEV_INFRASTRUCTURE_KAFKA_OPERATOR_UID"
+      ],
+      "compose_profiles": [
+        "provision"
+      ]
     },
     {
       "id": "kafka-status-provision",
@@ -654,9 +680,11 @@
       "local_state": true,
       "credentials_required": true,
       "recipes": [
+        "kafka/compose.network.yml",
         "kafka/compose.yml"
       ],
       "configuration_variables": [
+        "AELEV_INFRASTRUCTURE_KAFKA_ADVERTISED_LISTENERS",
         "AELEV_INFRASTRUCTURE_KAFKA_UI_AUDIENCE",
         "AELEV_INFRASTRUCTURE_KAFKA_UI_CLIENT_ID",
         "AELEV_INFRASTRUCTURE_KAFKA_UI_IDENTITY_URL",
@@ -1992,173 +2020,6 @@
       ]
     },
     {
-      "id": "spire-agent",
-      "owner": "spire",
-      "kind": "node",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.agent.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE"
-      ],
-      "compose_profiles": []
-    },
-    {
-      "id": "spire-alert-provision",
-      "owner": "spire",
-      "kind": "operation",
-      "opaque": false,
-      "local_state": false,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE"
-      ],
-      "compose_profiles": [
-        "spire-observation-provision"
-      ]
-    },
-    {
-      "id": "spire-dashboard-provision",
-      "owner": "spire",
-      "kind": "operation",
-      "opaque": false,
-      "local_state": false,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE"
-      ],
-      "compose_profiles": [
-        "spire-observation-provision"
-      ]
-    },
-    {
-      "id": "spire-observer",
-      "owner": "spire",
-      "kind": "runtime",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_MODULE_ID"
-      ],
-      "compose_profiles": [
-        "spire-observation"
-      ]
-    },
-    {
-      "id": "spire-operator",
-      "owner": "spire",
-      "kind": "operation",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE",
-        "AELEV_INFRASTRUCTURE_SPIRE_REQUEST_ROOT"
-      ],
-      "compose_profiles": [
-        "identity-provision"
-      ]
-    },
-    {
-      "id": "spire-server",
-      "owner": "spire",
-      "kind": "runtime",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": false,
-      "recipes": [
-        "spire/compose.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_BIND_ADDRESS",
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE",
-        "AELEV_INFRASTRUCTURE_SPIRE_PORT"
-      ],
-      "compose_profiles": [
-        "workload-identity"
-      ]
-    },
-    {
-      "id": "spire-status-provision",
-      "owner": "spire",
-      "kind": "operation",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_AUDIENCE",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_CLIENT_ID",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_IDENTITY_URL",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_MODULE_ID",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_REALM",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_URL"
-      ],
-      "compose_profiles": [
-        "spire-observation-provision"
-      ]
-    },
-    {
-      "id": "spire-status-publisher",
-      "owner": "spire",
-      "kind": "runtime",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_IMAGE",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_AUDIENCE",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_CLIENT_ID",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_IDENTITY_URL",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_MODULE_ID",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_REALM",
-        "AELEV_INFRASTRUCTURE_SPIRE_UI_URL"
-      ],
-      "compose_profiles": [
-        "spire-observation"
-      ]
-    },
-    {
-      "id": "spire-telemetry-sender",
-      "owner": "spire",
-      "kind": "runtime",
-      "opaque": false,
-      "local_state": true,
-      "credentials_required": true,
-      "recipes": [
-        "spire/compose.observation.yml"
-      ],
-      "configuration_variables": [
-        "AELEV_INFRASTRUCTURE_SPIRE_SENDER_IMAGE"
-      ],
-      "compose_profiles": [
-        "spire-observation"
-      ]
-    },
-    {
       "id": "tempo",
       "owner": "observability/tempo",
       "kind": "runtime",
@@ -2274,6 +2135,7 @@
       "local_state": true,
       "credentials_required": true,
       "recipes": [
+        "translator-service/compose.compute-provider.mtls-volume.yml",
         "translator-service/compose.compute-provider.mtls.yml",
         "translator-service/compose.compute.yml"
       ],
@@ -2286,6 +2148,7 @@
         "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_PORT",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_RESTART_POLICY",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_SECRET_FILE",
+        "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_TLS_ROOT",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_PROVIDER_TRANSPORT_FILE",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_SECRET_GID"
       ],
@@ -2742,6 +2605,7 @@
       "local_state": false,
       "credentials_required": true,
       "recipes": [
+        "translator-service/compose.compute-worker.mtls-volume.yml",
         "translator-service/compose.compute-worker.mtls.yml",
         "translator-service/compose.compute.yml"
       ],
@@ -2766,8 +2630,10 @@
         "AELEV_INFRASTRUCTURE_TRANSLATOR_ROLE_MEMORY_LIMIT",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_SECRET_GID",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_TELEMETRY_SECRET_ROOT",
+        "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_CERTIFICATE_LIFECYCLE_CONFIG",
         "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_IDENTITY_POLICY",
-        "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_IMAGE"
+        "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_IMAGE",
+        "AELEV_INFRASTRUCTURE_TRANSLATOR_WORKER_TLS_ROOT"
       ],
       "compose_profiles": []
     }

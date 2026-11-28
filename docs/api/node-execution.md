@@ -4,9 +4,9 @@
 
 ## Область интерфейса
 
-Поддержаны самостоятельные SPIRE `install.sh` roles server/agent/observer/status-publisher/telemetry-sender, административные inspect/authorize/export-bootstrap, отдельный component `export.sh`, проверка initial bundle через `bootstrap.py validate` и Translator `station.py doctor|prepare|start|status --role provider|worker`. SPIRE images задаются immutable image IDs/digests. Совместный SPIRE observation/bootstrap-up и Translator bundle, `--update`, stop/revoke и произвольные shell/process commands этим интерфейсом не выполняются. `RESUME` отсутствует. Процедуры работают только с daemon и полномочиями своего целевого узла.
+Поддержан Translator `station.py doctor|prepare|start|status --role provider|worker`. Произвольные shell/process commands, stop и RESUME этим интерфейсом не выполняются. Процедура использует daemon и полномочия своего узла.
 
-Это исполнитель одного явно подготовленного owner step, а не готовый полный distributed installer. Он не разрешает inventory, dependencies, routes, quality/image admission, replica fencing, актуальность public owner receipts или безопасную последовательность всех owner operations. Их обязан проверить вызывающий workflow до execute. Его `source_files` формируется из полного аутентифицированного release manifest после проверки архива; ручной неполный список не доказывает provenance или release admission. Экземпляры не делят межузловой journal/SVID volume. `state_root` выделяется одной логической owner installation; разные steps этой установки используют один state root и общий lock.
+Это исполнитель одного явно подготовленного owner step, а не готовый полный distributed installer. Он не разрешает inventory, dependencies, routes, quality/image admission, replica fencing, актуальность public owner receipts или безопасную последовательность всех owner operations. Их обязан проверить вызывающий workflow до execute. Его `source_files` формируется из полного аутентифицированного release manifest после проверки архива; ручной неполный список не доказывает provenance или release admission. Экземпляры не делят межузловой journal или PKI volume. `state_root` выделяется одной логической owner installation; разные steps этой установки используют один state root и общий lock.
 
 ## Binding контроллера
 
@@ -23,10 +23,10 @@
 | `source_root` | Абсолютный путь точного выпуска на целевом узле |
 | `source_files` | Относительный file path → SHA-256; включены entrypoint, его зависимости и `tools/node_execution.py` |
 | `state_root` | Абсолютный собственный технический каталог `0700` вне source root |
-| `procedure` | `spire-install`, `spire-export`, `spire-bootstrap`, `translator-station` |
+| `procedure` | `translator-station` |
 | `arguments` | Массив буквальных аргументов публичного entrypoint |
 | `inputs` | Абсолютный target file path → SHA-256 всех закрытых подготовленных входов; файлы `0600` принадлежат target operator |
-| `environment` | Только явно выбранные node-local Docker config/socket и SPIRE initial-input/authority/socket approval |
+| `environment` | Только явно выбранные node-local Docker config/socket |
 | `timeout_seconds` | Целое 1–7200 |
 
 Синтаксис путей проверяет контроллер; существование, отсутствие symlinks, права и SHA проверяет целевой узел. Контроллер не разрешает Linux paths по собственной macOS filesystem. `source_files["tools/node_execution.py"]` совпадает с точными переданными байтами carrier module. Для Translator единственный `--env-file` обязательно закреплён в `inputs`, `--role` задаётся ровно один раз; повторные/альтернативные flags не могут выбрать bundle. Caller не передаёт plaintext secret values через arguments/environment. Inherited API keys, PYTHONPATH и DOCKER_CONTEXT не поступают owner process.

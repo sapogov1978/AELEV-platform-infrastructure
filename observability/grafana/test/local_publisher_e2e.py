@@ -18,7 +18,6 @@ import time
 import traceback
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,174 +159,6 @@ def readiness_diagnostic(
         "status": "ISOLATED_OWNER_READINESS_FAILED",
         "owner": owner if owner in {"grafana", "keycloak"} else "unknown",
         "containers": result,
-    }
-
-
-def spire_local_phase(
-    output: Path, grafana: Path, identity_url: str, grafana_url: str, admin: Any
-) -> dict[str, Any]:
-    """Exercise the root coordinator against this real, newly issued Grafana."""
-    sys.path.insert(0, str(INFRA))
-    coordinator = module(
-        "isolated_spire_local_coordinator", INFRA / "tools/spire_local.py"
-    )
-
-    local = module("isolated_spire_initial_inputs", INFRA / "spire/local-inputs.py")
-    root = output / "root-operator"
-    root.mkdir(mode=0o700)
-    owner = root / "spire"
-    (owner / "src/aelev_spire").mkdir(parents=True)
-    for name in ("local-inputs.py", "bootstrap.py"):
-        shutil.copyfile(INFRA / "spire" / name, owner / name)
-    shutil.copyfile(
-        INFRA / "spire/src/aelev_spire/observation-inputs.json",
-        owner / "src/aelev_spire/observation-inputs.json",
-    )
-    presentation = root / "observability/grafana"
-    presentation.mkdir(parents=True)
-    shutil.copyfile(grafana / ".env", presentation / ".env")
-    shutil.copyfile(ROOT / "local-publisher.py", presentation / "local-publisher.py")
-    platform = root / "platform-ui"
-    (platform / "secrets/provision").mkdir(parents=True)
-    local.write(
-        platform / ".env", b"AELEV_INFRASTRUCTURE_PLATFORM_UI_SECRET_ROOT=./secrets\n"
-    )
-    local.write(
-        platform / "secrets/provision/operator-password",
-        (output / "operator-password").read_bytes(),
-    )
-    # These are isolated PKI issuer operators. Only their newly issued owner
-    # leaves and public chains enter the SPIRE input contract, never CA keys.
-    issuers, issued, scratch = (
-        root / "issuer-operators",
-        root / "issued",
-        root / "requests",
-    )
-    for path in (issuers, issued, scratch):
-        path.mkdir(mode=0o700)
-    binary = shutil.which("openssl")
-    if binary is None:
-        raise RuntimeError("ISOLATED_OPENSSL_REQUIRED")
-    for scope in ("central", "publisher", "transport"):
-        local.authority(binary, issuers, scope)
-    credentials: dict[str, Any] = {}
-    for name, scope in (
-        ("central-write", "central"),
-        ("status-publisher", "publisher"),
-    ):
-        local.issue(
-            binary, issuers, scratch, issued / name, name, scope, "clientAuth", ""
-        )
-        credentials[name] = {
-            "certificate": str(issued / (name + ".crt")),
-            "key": str(issued / (name + ".key")),
-            "issuer_certificate": str(issuers / (scope + ".crt")),
-        }
-    local.write(root / "admin-user", b"admin\n")
-    config = {
-        "schema_version": 1,
-        "environment": "test",
-        "server_plan": {
-            "owner": "infrastructure-spire",
-            "schema_version": 1,
-            "environment": "test",
-            "trust_domain": "test.example",
-            "svid_ttl_seconds": 300,
-        },
-        "observation_plan": {
-            "owner": "infrastructure-spire",
-            "schema_version": 1,
-            "sender_image": "aelev/spire-telemetry-sender:local",
-            "central_url": "https://delivery:" + str(port()),
-            "grafana_url": "https://grafana:" + str(urlsplit(grafana_url).port),
-            "datasource_uid": "aelev-prometheus",
-            "host_gateway_aliases": [
-                "keycloak",
-                "delivery",
-                "grafana",
-                "host.docker.internal",
-            ],
-            "presentation": {
-                "url": "https://host.docker.internal:" + str(port()),
-                "identity_url": "https://keycloak:" + str(urlsplit(identity_url).port),
-                "realm": "aelev",
-                "client_id": "infrastructure-spire-status",
-                "audience": "platform-ui",
-                "module_id": "294685b6-cb4f-502f-9c94-57ca8a3103b6",
-            },
-        },
-        "issued": credentials,
-        "trust": {
-            "central": str(issuers / "central.crt"),
-            "shell": str(issuers / "transport.crt"),
-            "identity": str(output / "keycloak/secrets/https/ca.crt"),
-            "grafana": str(grafana / "secrets/native/ca.crt"),
-        },
-        "status_admin": {
-            "user": str(root / "admin-user"),
-            "password": str(output / "keycloak/secrets/admin-password"),
-        },
-    }
-    source = root / "local-input.json"
-    coordinator.save(source, config)
-    initial_count = admin.call("GET", "/api/serviceaccounts/search")["totalCount"]
-    initial = coordinator.prepare(root, source)
-    if (
-        admin.call("GET", "/api/serviceaccounts/search")["totalCount"]
-        != initial_count + 2
-    ):
-        raise RuntimeError("ISOLATED_SPIRE_INITIAL_GRANTS_INVALID")
-    if (
-        coordinator.prepare(root, source) != initial
-        or admin.call("GET", "/api/serviceaccounts/search")["totalCount"]
-        != initial_count + 2
-    ):
-        raise RuntimeError("ISOLATED_SPIRE_REPEATED_GRANT")
-    api = module(
-        "isolated_spire_grafana_api", ROOT / "examples/owner-metrics/grafana_api.py"
-    )
-    ca = output / "ca.pem"
-    publisher = api.Client(
-        grafana_url, ca, "Bearer " + api.read_secret(initial / "grafana/token")
-    )
-    provisioner = api.Client(
-        grafana_url, ca, "Bearer " + api.read_secret(initial / "grafana-admin/token")
-    )
-    publisher.call(
-        "POST",
-        "/api/dashboards/db",
-        {
-            "folderUid": "infrastructure-spire",
-            "dashboard": {
-                "uid": "isolated-spire-inputs",
-                "title": "SPIRE operator inputs",
-                "schemaVersion": 41,
-                "panels": [],
-            },
-        },
-    )
-    if not coordinator.retire(root) or not coordinator.retire(root):
-        raise RuntimeError("ISOLATED_SPIRE_TEMPORARY_AUTHORITY_NOT_RETIRED")
-    try:
-        provisioner.call("GET", "/api/user")
-    except api.ApiError as error:
-        if error.status != 401:
-            raise RuntimeError("ISOLATED_SPIRE_RETIREMENT_STATUS_INVALID") from None
-    else:
-        raise RuntimeError("ISOLATED_SPIRE_PROVISIONER_STILL_AUTHORIZED")
-    if publisher.call("GET", "/api/user").get("isGrafanaAdmin") is not False:
-        raise RuntimeError("ISOLATED_SPIRE_PUBLISHER_AUTHORITY_INVALID")
-    print(
-        "PASS: root SPIRE preparation, real scoped tokens, preserved repeat and retirement",
-        flush=True,
-    )
-    return {
-        "status": "PASS",
-        "repeat_grants": 0,
-        "retired_admin_http": 401,
-        "publisher_valid": True,
-        "native_spire_installed": False,
-        "renewal_enrolled": False,
     }
 
 
@@ -676,9 +507,6 @@ def run(
             "PASS: own folder write, cross-owner/admin denial, separate provisioning authority",
             flush=True,
         )
-        spire_inputs = spire_local_phase(
-            output, grafana, identity_url, grafana_url, admin
-        )
         native(
             sys.executable,
             str(ROOT / "local-publisher.py"),
@@ -711,7 +539,6 @@ def run(
             "other_folder_write_http": 403,
             "service_account_create_http": 403,
             "retired_admin_http": 401,
-            "spire_local_inputs": spire_inputs,
         }
         succeeded = True
     finally:

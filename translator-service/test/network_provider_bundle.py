@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import ipaddress
 import json
 import os
 import re
+import ssl
 import subprocess
 import tempfile
 import time
@@ -26,6 +28,42 @@ LOCAL = re.compile(r"^sha256:[0-9a-f]{64}$")
 LABEL = "io.aelev.translator-network-bundle"
 TLS_ROOT = "/run/secrets/compute-provider"
 HOST = "provider-node.test"
+
+
+def lifecycle_files(leaf: Path, issuer: Path, name: str) -> dict[str, bytes]:
+    """Declare the same public owner receipt for the isolated test mount."""
+    decode = getattr(ssl, "_ssl")._test_decode_cert  # noqa: B009
+    settings = {
+        "consumer_owner": "translator-service",
+        "report": TLS_ROOT + "/fixture-report.json",
+        "certificates": {"own-leaf": TLS_ROOT + "/" + name},
+    }
+    report = {
+        "schema_version": 1,
+        "owner": "telemetry-certificate-renewal",
+        "consumer_owner": "translator-service",
+        "checked_at": time.time(),
+        "last_success_at": time.time(),
+        "ready": True,
+        "renewal_healthy": True,
+        "certificates": [
+            {
+                "id": "own-leaf",
+                "healthy": True,
+                "certificate_sha256": hashlib.sha256(leaf.read_bytes()).hexdigest(),
+                "certificate_expires_at": ssl.cert_time_to_seconds(
+                    decode(str(leaf))["notAfter"]
+                ),
+                "ca_expires_at": ssl.cert_time_to_seconds(
+                    decode(str(issuer))["notAfter"]
+                ),
+            }
+        ],
+    }
+    return {
+        "fixture-settings.json": json.dumps(settings).encode(),
+        "fixture-report.json": json.dumps(report).encode(),
+    }
 
 
 def run(
@@ -188,7 +226,7 @@ def main() -> int:
             )
             networks.append(name)
         for role in ("provider", "worker", "foreign-worker"):
-            name = prefix + "-" + role + "-svid"
+            name = prefix + "-" + role + "-tls"
             run(["docker", "volume", "create", "--label", f"{LABEL}={token}", name])
             owned = json.loads(run(["docker", "volume", "inspect", name]).stdout)[0]
             if owned.get("Labels", {}).get(LABEL) != token:
@@ -218,11 +256,14 @@ def main() -> int:
                             "transport": "mtls",
                             "listen_host": "0.0.0.0",
                             "listen_port": 18487,
+                            "certificate_lifecycle_config": TLS_ROOT
+                            + "/fixture-settings.json",
                         }
                     ).encode(),
                     "server.crt": server_cert.read_bytes(),
                     "server.key": server_key.read_bytes(),
                     "client-ca.crt": issuer.cert.read_bytes(),
+                    **lifecycle_files(server_cert, issuer.cert, "server.crt"),
                 },
                 token,
             )
@@ -241,6 +282,7 @@ def main() -> int:
                         "client.crt": cert.read_bytes(),
                         "client.key": key.read_bytes(),
                         "ca.crt": issuer.cert.read_bytes(),
+                        **lifecycle_files(cert, issuer.cert, "client.crt"),
                     },
                     token,
                 )
@@ -348,6 +390,8 @@ def main() -> int:
                     "--env",
                     f"AELEV_TRANSLATOR_PROVIDER_TLS_ROOT={TLS_ROOT}",
                     "--env",
+                    f"AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG={TLS_ROOT}/fixture-settings.json",
+                    "--env",
                     f"AELEV_TRANSLATOR_PROVIDER_URL=https://{HOST}:{port}",
                     "--entrypoint",
                     "python",
@@ -357,7 +401,9 @@ def main() -> int:
                     program = """from pathlib import Path
 from translator_service.provider_identity import Identity
 from translator_service.provider_healthcheck import main
-identity = Identity(Path('/run/secrets/compute-provider'),'translator-service','client')
+root = Path('/run/secrets/compute-provider')
+identity = Identity(root,'translator-service','client',
+ lifecycle_config=root/'fixture-settings.json')
 assert identity.available()
 try:main()
 except RuntimeError as error:

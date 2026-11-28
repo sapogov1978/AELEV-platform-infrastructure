@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 from copy import deepcopy
 from pathlib import Path
 from types import ModuleType
@@ -24,7 +25,7 @@ def station() -> ModuleType:
     return module
 
 
-def configuration(provider: str, worker: str) -> dict[str, object]:
+def configuration(provider: str, worker: str) -> dict[str, Any]:
     return {
         "services": {
             "translation-provider": {
@@ -123,6 +124,154 @@ def test_station_requires_separate_exact_images(
         module._configuration(["docker"])
 
 
+def exact_image(reference: str, service: str) -> dict[str, Any]:
+    provider = service == "translation-provider"
+    return {
+        "Id": "sha256:" + ("c" if provider else "d") * 64,
+        "RepoDigests": [reference],
+        "Os": "linux",
+        "Config": {
+            "User": "10001:10001",
+            "Labels": {
+                "org.opencontainers.image.source": "https://github.com/sapogov1978/"
+                + (
+                    "AELEV-translation-provider"
+                    if provider
+                    else "AELEV-platform-infrastructure"
+                ),
+                (
+                    "io.aelev.translation-provider.contract"
+                    if provider
+                    else "io.aelev.translator.role"
+                ): "opaque-v1" if provider else "opaque-provider-worker",
+            },
+        },
+    }
+
+
+@pytest.mark.parametrize("missing_provider", [False, True])
+def test_prepare_reuses_exact_local_images_and_pulls_only_an_absent_service(
+    monkeypatch: pytest.MonkeyPatch, missing_provider: bool
+) -> None:
+    module = station()
+    provider = "registry.example/provider@sha256:" + "a" * 64
+    worker = "registry.example/worker@sha256:" + "b" * 64
+    command = ["docker", "--host", "unix:///own.sock", "compose"]
+    calls: list[list[str]] = []
+    absent = missing_provider
+
+    def execute(arguments: list[str], *, capture: bool = False) -> str:
+        nonlocal absent
+        calls.append(arguments)
+        if arguments[-2:] == ["pull", "translation-provider"]:
+            return ""
+        reference = arguments[-1]
+        if reference == provider and absent:
+            absent = False
+            raise subprocess.CalledProcessError(
+                1,
+                arguments,
+                stderr="Error response from daemon: No such image: " + reference + "\n",
+            )
+        assert arguments[:5] == [
+            "docker",
+            "--host",
+            "unix:///own.sock",
+            "image",
+            "inspect",
+        ]
+        service = (
+            "translation-provider" if reference == provider else "translator-worker"
+        )
+        return json.dumps(exact_image(reference, service))
+
+    monkeypatch.setattr(module, "_execute", execute)
+    module._prepare_images(
+        "docker", "unix:///own.sock", command, configuration(provider, worker)
+    )
+    assert [row for row in calls if "pull" in row] == (
+        [command + ["pull", "translation-provider"]] if missing_provider else []
+    )
+
+
+@pytest.mark.parametrize(
+    "conflict", ["digest", "source", "role", "user", "os", "daemon"]
+)
+def test_prepare_refuses_wrong_local_identity_without_pull(
+    monkeypatch: pytest.MonkeyPatch, conflict: str
+) -> None:
+    module = station()
+    reference = "registry.example/provider@sha256:" + "a" * 64
+    image = exact_image(reference, "translation-provider")
+    if conflict == "digest":
+        image["RepoDigests"] = ["registry.example/provider@sha256:" + "b" * 64]
+    elif conflict == "source":
+        image["Config"]["Labels"]["org.opencontainers.image.source"] = (
+            "https://foreign.example/repository"
+        )
+    elif conflict == "role":
+        image["Config"]["Labels"]["io.aelev.translation-provider.contract"] = (
+            "foreign-v1"
+        )
+    elif conflict == "user":
+        image["Config"]["User"] = "0:0"
+    elif conflict == "os":
+        image["Os"] = "windows"
+    calls: list[list[str]] = []
+
+    def execute(arguments: list[str], *, capture: bool = False) -> str:
+        calls.append(arguments)
+        if conflict == "daemon":
+            raise subprocess.CalledProcessError(
+                1, arguments, stderr="Cannot connect to the Docker daemon"
+            )
+        return json.dumps(image)
+
+    monkeypatch.setattr(module, "_execute", execute)
+    with pytest.raises(
+        RuntimeError, match="IMAGE_IDENTITY_INVALID|IMAGE_INSPECTION_FAILED"
+    ):
+        module._prepare_images(
+            "docker",
+            "unix:///own.sock",
+            ["compose"],
+            {"services": {"translation-provider": {"image": reference}}},
+        )
+    assert not any("pull" in row for row in calls)
+
+
+def test_prepare_validates_the_pulled_artifact_before_accepting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = station()
+    reference = "registry.example/provider@sha256:" + "a" * 64
+    calls: list[list[str]] = []
+
+    def execute(arguments: list[str], *, capture: bool = False) -> str:
+        calls.append(arguments)
+        if len(calls) == 1:
+            raise subprocess.CalledProcessError(
+                1,
+                arguments,
+                stderr="Error response from daemon: No such image: " + reference,
+            )
+        if arguments[-2:] == ["pull", "translation-provider"]:
+            return ""
+        image = exact_image(reference, "translation-provider")
+        image["Config"]["Labels"] = {}
+        return json.dumps(image)
+
+    monkeypatch.setattr(module, "_execute", execute)
+    with pytest.raises(RuntimeError, match="IMAGE_IDENTITY_INVALID"):
+        module._prepare_images(
+            "docker",
+            "unix:///own.sock",
+            ["compose"],
+            {"services": {"translation-provider": {"image": reference}}},
+        )
+    assert calls[1] == ["compose", "pull", "translation-provider"]
+
+
 def test_station_rejects_remote_docker(monkeypatch: pytest.MonkeyPatch) -> None:
     module = station()
     answers = iter(
@@ -177,7 +326,6 @@ def test_unix_and_windows_entries_expose_same_lifecycle() -> None:
 
 
 def network_configuration(role: str) -> dict[str, Any]:
-    volume = role + "-svid"
     targets = ["/run/secrets/compute-provider/identity.json"] + (
         [
             "/run/secrets/provider/credential.env",
@@ -194,8 +342,9 @@ def network_configuration(role: str) -> dict[str, Any]:
         "restart": "on-failure:3",
         "volumes": [
             {
-                "type": "volume",
-                "source": volume,
+                "type": "bind",
+                "source": "/operator/own-tls",
+                "bind": {"create_host_path": False},
                 "target": "/run/secrets/compute-provider",
                 "read_only": True,
             },
@@ -224,6 +373,9 @@ def network_configuration(role: str) -> dict[str, Any]:
         service["environment"] = {
             "AELEV_TRANSLATOR_PROVIDER_TRANSPORT": "mtls",
             "AELEV_TRANSLATOR_PROVIDER_TLS_ROOT": "/run/secrets/compute-provider",
+            "AELEV_TRANSLATOR_PROVIDER_CERTIFICATE_LIFECYCLE_CONFIG": (
+                "/run/secrets/compute-provider/owner-settings.json"
+            ),
             "AELEV_TRANSLATOR_PROVIDER_URL": "https://provider.example:38487",
         }
     return {
@@ -232,8 +384,33 @@ def network_configuration(role: str) -> dict[str, Any]:
             if role == "provider"
             else "translator-worker": service
         },
-        "volumes": {volume: {"external": True, "name": "this-node-" + volume}},
     }
+
+
+@pytest.mark.parametrize("role", ["provider", "worker"])
+def test_owner_volume_keeps_trusted_configuration_inside_one_readonly_mount(
+    role: str,
+) -> None:
+    module = station()
+    value = network_configuration(role)
+    service = next(iter(value["services"].values()))
+    service["volumes"] = [
+        m
+        for m in service["volumes"]
+        if m["target"]
+        not in {
+            "/run/secrets/compute-provider/identity.json",
+            "/run/secrets/compute-provider/transport.json",
+        }
+    ]
+    mount = service["volumes"][0]
+    mount.update(type="volume", source="owner-tls")
+    mount.pop("bind")
+    value["volumes"] = {"owner-tls": {"name": "owner-instance-tls", "external": True}}
+    assert module._network_configuration(value, role) == value
+    value["volumes"]["owner-tls"]["external"] = False
+    with pytest.raises(RuntimeError, match="CONFIGURATION_INVALID"):
+        module._network_configuration(value, role)
 
 
 @pytest.mark.parametrize("role", ["provider", "worker"])
@@ -273,7 +450,7 @@ def test_network_placement_is_independent_and_preserves_security_boundary(
         elif mutation == "write":
             service["volumes"][0]["read_only"] = False
         else:
-            changed["volumes"][role + "-svid"]["external"] = False
+            service["volumes"][0]["type"] = "volume"
         with pytest.raises(RuntimeError, match="CONFIGURATION_INVALID"):
             module._network_configuration(changed, role)
 

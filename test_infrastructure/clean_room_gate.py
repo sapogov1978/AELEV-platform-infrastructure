@@ -42,8 +42,6 @@ FUNCTION_STAGES: dict[str, tuple[str, ...]] = {
     "telemetry-onboarding": ("telemetry-delivery-query",),
     "translator-lifecycle": ("translator-queue-preserves-work-without-provider",),
     "translator-provider-bundle": ("translation-provider-uds-health",),
-    "spire-lifecycle": ("workload-identity-issue-rotate-revoke",),
-    "spire-observation": ("workload-identity-observation-delivery-recovery",),
     "recovery-lifecycle": ("bounded-recovery-preserves-state",),
 }
 
@@ -140,10 +138,7 @@ def stage_plan(arguments: argparse.Namespace, output: Path) -> list[Stage]:
         if item["id"] == "observability-sender-image"
     )
     sender = exact_image(sender_reference)
-    spire_sender = exact_image(services["spire-telemetry-sender"]["image"])
-    grafana = exact_image(services["grafana"]["image"])
     recovery_image = exact_image(services["translator-api"]["image"])
-    spire_image = exact_image("aelev/infrastructure-spire:local")
     stages = output / "stages"
     root_report = stages / "root-lifecycle.md"
     pg_report = stages / "postgresql-lifecycle.md"
@@ -169,7 +164,6 @@ def stage_plan(arguments: argparse.Namespace, output: Path) -> list[Stage]:
         "run",
         "python",
         "lifecycle.py",
-        "--prepare-local-spire",
         "--ui-url",
         arguments.ui_url,
         "--viewer-user",
@@ -294,43 +288,6 @@ def stage_plan(arguments: argparse.Namespace, output: Path) -> list[Stage]:
             timeout=600,
         ),
         Stage(
-            "spire-lifecycle",
-            FUNCTION_STAGES["spire-lifecycle"],
-            (
-                "poetry",
-                "--directory",
-                "spire",
-                "run",
-                "pytest",
-                "-q",
-                "test/test_real_spire.py::test_real_issue_rotation_revoke_and_node_restart",
-            ),
-            (),
-            environment=(("AELEV_INFRASTRUCTURE_SPIRE_TEST_IMAGE", spire_image),),
-            timeout=2400,
-        ),
-        Stage(
-            "spire-observation",
-            FUNCTION_STAGES["spire-observation"],
-            (
-                "poetry",
-                "--directory",
-                "spire",
-                "run",
-                "pytest",
-                "-q",
-                "test/test_real_observation.py::test_actual_collection_delivery_outage_and_recovery",
-                "test/test_real_grafana.py::test_native_grafana_scoped_dashboard_rule_and_repeat",
-            ),
-            (),
-            environment=(
-                ("AELEV_INFRASTRUCTURE_SPIRE_TEST_IMAGE", spire_image),
-                ("AELEV_INFRASTRUCTURE_SPIRE_SENDER_TEST_IMAGE", spire_sender),
-                ("AELEV_INFRASTRUCTURE_SPIRE_GRAFANA_TEST_IMAGE", grafana),
-            ),
-            timeout=3600,
-        ),
-        Stage(
             "recovery-lifecycle",
             FUNCTION_STAGES["recovery-lifecycle"],
             (
@@ -381,7 +338,6 @@ def prepare_drivers(output: Path) -> None:
         "public-egress-gateway",
         "observability/grafana",
         "translator-service",
-        "spire",
     ):
         identity = "driver-" + relative.replace("/", "-")
         run_logged(
