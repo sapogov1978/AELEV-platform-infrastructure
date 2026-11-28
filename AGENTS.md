@@ -1,5 +1,7 @@
 # Repository Instructions
 
+Keep README.md linked to the local documentation map in INDEX.md and to https://github.com/sapogov1978/aelev/blob/main/docs/encyclopedia/infra.md. Retain this repository's normative and operational documentation with every release. Use the documentation from the exact release commit; AELEV's encyclopedia pins source snapshots that may predate this checkout and is neither a substitute for local release documentation nor a build/runtime input.
+
 Read CONVENTIONS.md, docs/00-vision.md, docs/01-axioms.md, docs/03-system-overview.md, applicable accepted ADRs, public API documentation, and affected owner README.md and SPEC.md before edits. This is an independent, domain-neutral infrastructure product. Preserve accepted technologies, owner boundaries, Kafka contracts, immutable data and journals. Application resources belong to consumers.
 
 Use apply_patch for manual edits, update root CHANGELOG.md, run narrow meaningful checks, preserve local secrets/runtime, and never commit them. Build does not start containers. Consumer shutdown never owns infrastructure shutdown. Commit only as sapogov1978 with 60944481+sapogov1978@users.noreply.github.com; origin is https://github.com/sapogov1978/AELEV-platform-infrastructure.git.

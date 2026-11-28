@@ -1,5 +1,7 @@
 # AELEV Platform Infrastructure
 
+Документация: [локальная карта выпуска](INDEX.md) и [карточка инфраструктуры в энциклопедии AELEV](https://github.com/sapogov1978/aelev/blob/main/docs/encyclopedia/infra.md). Энциклопедия хранит снимки по исходным commit; документация конкретного выпуска остаётся в этом репозитории.
+
 По [00-INFRA-0019](docs/adr/00-INFRA-20261124-0019-owner-managed-workload-pki-without-spire.md) workload mTLS использует автоматическую владельческую PKI без SPIRE. Выдача, доставка, отчёты и обновление определены [контрактом](docs/api/workload-identity.md). Полный runtime берёт роли из full-local.json, сохраняет инкарнации и не выдаёт RESUME; приёмка новой поставки фиксируется отдельно.
 
 
