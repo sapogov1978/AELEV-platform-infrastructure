@@ -49,6 +49,33 @@ class DocumentationBoundaryTest(unittest.TestCase):
             (root / "README.md").write_text(text)
             self.assertTrue(documentation_boundary_errors(root))
 
+    def test_exact_own_encyclopedia_card_is_navigation_in_root_maps_only(self) -> None:
+        for name, repository in (("README.md", "AELEV"), ("INDEX.md", "aelev")):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / name).write_text(
+                    "Local release documentation remains authoritative. "
+                    "[Encyclopedia navigation](https://github.com/sapogov1978/"
+                    f"{repository}/blob/main/docs/encyclopedia/infra.md)"
+                )
+                self.assertEqual(documentation_boundary_errors(root), [])
+
+    def test_encyclopedia_navigation_never_allows_foreign_normative_links(self) -> None:
+        for name, target in (
+            ("SPEC.md", "AELEV/blob/main/docs/encyclopedia/infra.md"),
+            ("README.md", "AELEV/blob/main/docs/encyclopedia/drp.md"),
+            ("INDEX.md", "discovery-research-platform/blob/main/README.md"),
+            ("README.md", "AELEV/blob/main/docs/encyclopedia/infra.md/extra"),
+            ("README.md", "AELEV/blob/main/docs/encyclopedia/infra.md?other=1"),
+        ):
+            with self.subTest(name=name, target=target):
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    (root / name).write_text(
+                        f"[Foreign contract](https://github.com/sapogov1978/{target})"
+                    )
+                    self.assertTrue(documentation_boundary_errors(root))
+
     def test_frozen_sdk_exception_requires_unchanged_bytes_and_current_guide(
         self,
     ) -> None:

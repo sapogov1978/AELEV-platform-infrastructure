@@ -277,6 +277,8 @@ class TranslatorConfigurationTest(unittest.TestCase):
                 "compose.compute.yml",
                 "compose.compute-provider.mtls.yml",
                 "compose.compute-worker.mtls.yml",
+                "compose.compute-provider.mtls-volume.yml",
+                "compose.compute-worker.mtls-volume.yml",
             },
         )
         for name in (
@@ -286,6 +288,8 @@ class TranslatorConfigurationTest(unittest.TestCase):
             "compose.compute.yml",
             "compose.compute-provider.mtls.yml",
             "compose.compute-worker.mtls.yml",
+            "compose.compute-provider.mtls-volume.yml",
+            "compose.compute-worker.mtls-volume.yml",
             ".env.example",
             "README.md",
             "Dockerfile",

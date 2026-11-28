@@ -76,6 +76,10 @@ FOREIGN_CONSUMER_DOC = re.compile(
     r"https?://github\.com/sapogov1978/(?:discovery-research-platform|AELEV)(?:/|$)",
     re.IGNORECASE,
 )
+OWN_ENCYCLOPEDIA_NAVIGATION = re.compile(
+    r"https://github\.com/sapogov1978/(?i:AELEV)/blob/main/docs/encyclopedia/infra\.md"
+    r"(?=[\s)>]|$)"
+)
 FROZEN_SDK_DOCUMENTS = {
     "platform-ui/operator-ui-kit/package/README.md",
     "platform-ui/operator-ui-kit/package/SPEC.md",
@@ -120,7 +124,12 @@ def documentation_boundary_errors(root: Path) -> list[str]:
         if not active:
             continue
         text = path.read_text(encoding="utf-8")
-        if FOREIGN_CONSUMER_DOC.search(text):
+        normative_text = (
+            OWN_ENCYCLOPEDIA_NAVIGATION.sub("", text)
+            if name in {"README.md", "INDEX.md"}
+            else text
+        )
+        if FOREIGN_CONSUMER_DOC.search(normative_text):
             errors.append(
                 f"Active documentation depends on consumer repository: {name}"
             )
@@ -418,7 +427,9 @@ def main() -> int:
         "*provider-secret" not in provider_service
         or "/run/secrets/provider/credential.env" not in compute_compose
     ):
-        errors.append("Translator compute recipe is missing the generic provider secret")
+        errors.append(
+            "Translator compute recipe is missing the generic provider secret"
+        )
     for relative in (
         "translator-service/translator.lock.json",
         "translator-service/download-model.py",

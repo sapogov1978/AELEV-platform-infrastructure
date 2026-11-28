@@ -28,7 +28,7 @@ SPIRE выбирается профилем `workload-identity`. Переход 
 
 - [infrastructure.mmd](../../../../infrastructure.mmd) — кликабельная композиционная диаграмма инфраструктуры.
 - [kafka/](../../../../kafka/README.md), [postgresql/](../../../../postgresql/README.md), [minio/](../../../../minio/README.md) — транспорт и хранение.
-- [keycloak/](../../../../keycloak/README.md), [spire/](../../../../spire/README.md) — идентификация.
+- [keycloak/](../../../../keycloak/README.md), [spire/](https://github.com/sapogov1978/AELEV-platform-infrastructure/blob/093baaaaea845e6ddcc0e1e2ca9528a019684b7f/spire/README.md) — идентификация.
 - [public-egress-gateway/](../../../../public-egress-gateway/README.md), [translator-service/](../../../../translator-service/README.md) — сетевой доступ и перевод.
 - [platform-ui/](../../../../platform-ui/README.md), [observability/](../../../../observability/README.md) — интерфейс и наблюдение.
 - [test_infrastructure/](../../../../test_infrastructure/README.md) — проверки общей композиции.

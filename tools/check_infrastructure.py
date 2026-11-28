@@ -31,8 +31,8 @@ def main() -> int:
         ):
             errors.append(f"Inherited ADR changed or missing: {name}")
     diagrams = sorted(source_files(root, "architecture.mmd"))
-    if len(diagrams) != 15:
-        errors.append(f"Expected 15 owner diagrams, found {len(diagrams)}")
+    if len(diagrams) != 14:
+        errors.append(f"Expected 14 owner diagrams, found {len(diagrams)}")
     diagrams += [
         root / "infrastructure.mmd",
         root / "observability/observability.mmd",

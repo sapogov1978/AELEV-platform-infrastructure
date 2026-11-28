@@ -6,12 +6,14 @@ import ast
 import base64
 import copy
 import hashlib
+import importlib.machinery
 import importlib.util
 import json
 import ssl
 import sys
 import time
 from pathlib import Path
+from types import CodeType
 
 import pytest
 
@@ -252,19 +254,35 @@ def test_report_destination_cannot_overwrite_preplaced_identity_policy(
     assert not (directory / "client.crt").exists()
 
 
-def test_private_preplacement_payload_remains_closed_under_python_optimization() -> (
-    None
-):
+def test_private_preplacement_payload_remains_closed_under_python_optimization(
+    tmp_path: Path,
+) -> None:
     import prepare_identity_volume as prepare
 
     assert not any(
         isinstance(node, ast.Assert) for node in ast.walk(ast.parse(prepare.PAYLOAD))
     )
+    payload_path = tmp_path / "preplacement.py"
+    payload_path.write_text(prepare.PAYLOAD, encoding="utf-8")
+
+    class OptimizedSourceLoader(importlib.machinery.SourceFileLoader):
+        def get_code(self, fullname: str) -> CodeType:
+            source = self.get_source(fullname)
+            if source is None:
+                raise ValueError("own preplacement fixture source is missing")
+            return compile(source, self.path, "exec", optimize=2)
+
+    loader = OptimizedSourceLoader("preplacement", str(payload_path))
+    spec = importlib.util.spec_from_loader("preplacement", loader)
+    assert spec is not None
+    module = importlib.util.module_from_spec(spec)
     previous = sys.argv
     sys.argv = ["preparation", "10001", "10001", "[]", "owner"]
     try:
-        with pytest.raises(ValueError):
-            exec(compile(prepare.PAYLOAD, "preplacement", "exec", optimize=2), {})
+        with pytest.raises(
+            ValueError, match="OWNER_IDENTITY_PREPLACEMENT_SCOPE_INVALID"
+        ):
+            loader.exec_module(module)
     finally:
         sys.argv = previous
 
@@ -305,9 +323,9 @@ def test_preplacement_scope_conflict_never_launches_a_writer(
                     "Os": "linux",
                     "Config": {
                         "Labels": {
-                            "io.aelev.certificate-delivery": "0"
-                            if conflict == "wrong-image-capability"
-                            else "1"
+                            "io.aelev.certificate-delivery": (
+                                "0" if conflict == "wrong-image-capability" else "1"
+                            )
                         }
                     },
                 }
